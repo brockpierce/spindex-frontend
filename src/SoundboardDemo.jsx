@@ -3254,6 +3254,9 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   const [reqTitle, setReqTitle] = useState("");
   const [reqSending, setReqSending] = useState(false);
   const [albumRequests, setAlbumRequests] = useState([]);
+  // Approved this visit: taken out of the queue, kept here so the admin can
+  // jump to each album and add its cover.
+  const [justAddedAlbums, setJustAddedAlbums] = useState([]);
   const [albumRequestsLoading, setAlbumRequestsLoading] = useState(false);
   const [activityCounts, setActivityCounts] = useState({ posts: 0, likes: 0, comments: 0 });
   const [activityFilter, setActivityFilter] = useState("reviews");
@@ -3989,6 +3992,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   }
 
   function openAdminAlbumRequests() {
+    setJustAddedAlbums([]);
     setView({ name: "adminAlbumRequests", from: view });
     window.scrollTo(0, 0);
     loadAlbumRequests();
@@ -4008,7 +4012,8 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
       .then((d) => {
         const a = d.album;
         if (a) setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } }));
-        setAlbumRequests((prev) => prev.map((x) => (x.id === r.id ? { ...x, addedAlbumId: a && a.id, existed: !!d.existed } : x)));
+        setAlbumRequests((prev) => prev.filter((x) => x.id !== r.id));
+        if (a) setJustAddedAlbums((prev) => [{ id: a.id, title: a.title, artistName: a.artistName, existed: !!d.existed }, ...prev]);
         flash(d.existed ? "Already in the catalog" : "Album added");
       })
       .catch((err) => flash(err.message));
@@ -5278,23 +5283,28 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               <ChevronLeft size={14} /> back
             </div>
             <div className="ui-sans" style={{ fontSize: 20, fontWeight: 400, marginBottom: 2 }}>album requests</div>
-            <div className="ui-sans" style={{ fontSize: 12.5, color: MUTE, marginBottom: 18 }}>{albumRequests.filter((r) => !r.addedAlbumId).length} waiting · fix the title or artist if needed, then approve</div>
+            <div className="ui-sans" style={{ fontSize: 12.5, color: MUTE, marginBottom: 18 }}>{albumRequests.length} waiting · fix the title or artist if needed, then approve</div>
+            {justAddedAlbums.length > 0 && (
+              <div className="ui-sans" style={{ border: `1px solid ${LINE}`, background: "#f7f8fa", padding: "12px 16px", marginBottom: 16 }}>
+                <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", color: MUTE, fontWeight: 700, marginBottom: 8 }}>just added</div>
+                {justAddedAlbums.map((a) => (
+                  <div key={a.id} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "4px 0", fontSize: 13.5 }}>
+                    <span><b>{a.title}</b> <span style={{ color: MUTE }}>{a.artistName}</span>{a.existed ? <span style={{ color: MUTE }}> · already in catalog</span> : null}</span>
+                    <button onClick={() => openAlbum(a.id)} style={{ background: "transparent", border: "none", color: BLUE, fontSize: 13, cursor: "pointer", padding: 0, marginLeft: "auto" }}>add cover →</button>
+                  </div>
+                ))}
+              </div>
+            )}
             {albumRequestsLoading ? (
               <div style={{ display: "flex", justifyContent: "center", padding: "24px 0" }}><Spinner label="loading requests…" /></div>
             ) : albumRequests.length === 0 ? (
-              <div className="ui-sans" style={{ fontSize: 13.5, color: MUTE, padding: "16px 0" }}>no album requests.</div>
+              <div className="ui-sans" style={{ fontSize: 13.5, color: MUTE, padding: "16px 0" }}>{justAddedAlbums.length ? "all caught up." : "no album requests."}</div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 {albumRequests.map((r) => (
                   <div key={r.id} className="ui-sans" style={{ border: `1px solid ${LINE}`, padding: "14px 16px" }}>
                     <div style={{ fontSize: 12.5, color: MUTE, marginBottom: 10 }}>requested by {(r.requesters || [r.requester]).map((u) => "@" + (u || "unknown").toLowerCase()).join(", ")} · {relativeDate(r.createdAt)}</div>
-                    {r.addedAlbumId ? (
-                      <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-                        <span style={{ fontSize: 14 }}><b>{r.title}</b> <span style={{ color: MUTE }}>{r.artistName}</span></span>
-                        <span style={{ fontSize: 12.5, color: "#2e7d32", fontWeight: 600 }}>{r.existed ? "already in catalog" : "added"}</span>
-                        <button onClick={() => openAlbum(r.addedAlbumId)} style={{ background: "transparent", border: "none", color: BLUE, fontSize: 13, cursor: "pointer", padding: 0 }}>open album to add cover</button>
-                      </div>
-                    ) : (
+                    {(
                       <>
                         {[["artistName", "artist"], ["title", "album title"]].map(([field, label]) => (
                           <label key={field} style={{ display: "block", marginBottom: 10 }}>
