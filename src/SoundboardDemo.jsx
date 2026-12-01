@@ -2706,7 +2706,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
     })
       .then((data) => {
         if (data.share) {
-          const item = { itemType: "sharemix", id: data.share.id, username: data.share.username, mixId: data.share.mixId, mixType: data.share.mixType, date: nowTimestamp() };
+          const item = { itemType: "sharemix", id: data.share.id, username: data.share.username, mixId: data.share.mixId, mixType: data.share.mixType, caption: data.share.caption || caption || "", date: nowTimestamp() };
           setMixSharePosts((prev) => [item, ...prev]);
           setPublicFeedItems((prev) => [item, ...prev]);
         }
@@ -4798,6 +4798,11 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                                 <ReportMenu onReport={() => reportItem("mix", c.id)} />
                               )}
                             </div>
+                            {c.caption && (
+                              <div className="ui-sans" style={{ fontSize: 14, color: INK, lineHeight: 1.5, marginBottom: 10, textAlign: "left", whiteSpace: "pre-wrap" }}>
+                                <CommentText text={c.caption} onOpenProfile={openUserProfile} />
+                              </div>
+                            )}
                             <div
                               onClick={() => setView({ name: c.mixType === "song" ? "songMixDetail" : "albumMixDetail", id: mix.id, mix, from: { name: "home" } })}
                               style={{ display: "flex", gap: 16, alignItems: "center", cursor: "pointer", background: "#f7f8fa", borderRadius: 0, padding: "14px 16px" }}
@@ -5456,6 +5461,12 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                   if (!mix) return <div style={{ display: "flex", justifyContent: "center", padding: "14px 0" }}><Spinner label="loading…" /></div>;
                   const mixAlbums = (mix.albums || []).slice(0, 3);
                   return (
+                    <>
+                    {rev.caption && (
+                      <div className="ui-sans" style={{ fontSize: 14, color: INK, lineHeight: 1.6, marginBottom: 12, textAlign: "left", whiteSpace: "pre-wrap" }}>
+                        <CommentText text={rev.caption} onOpenProfile={openUserProfile} />
+                      </div>
+                    )}
                     <div onClick={() => setView({ name: rev.mixType === "song" ? "songMixDetail" : "albumMixDetail", id: mix.id, mix, from: view })} style={{ display: "flex", gap: 16, alignItems: "center", cursor: "pointer", background: "#f7f8fa", padding: "14px 16px", marginBottom: 12 }}>
                       {rev.mixType === "song" ? <SongMixCover mix={mix} size={72} /> : (
                         <div style={{ position: "relative", width: 80, height: 80, flexShrink: 0 }}>
@@ -5473,6 +5484,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                         <div style={{ fontSize: 12, color: MUTE, marginTop: 4 }}>{rev.mixType === "song" ? (mix.tracks || []).length + " tracks" : (mix.albums || []).length + " albums"}</div>
                       </div>
                     </div>
+                    </>
                   );
                 })() : rev.itemType === "qotd" ? (
                   <div style={{ marginBottom: 12 }}>
