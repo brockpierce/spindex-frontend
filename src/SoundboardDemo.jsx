@@ -1924,8 +1924,10 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 : n.type === "reply" ? "replied to your comment"
                 : n.type === "reaction" ? "reacted to your review"
                 : n.type === "mention" ? "mentioned you"
+                : n.type === "album_added" ? "was added — rate it now"
                 : "",
               reviewId: n.referenceId,
+              album: n.album || null,
               rawDate: n.createdAt || "",
               date: n.createdAt ? new Date(n.createdAt).toISOString() : "",
               read: n.read,
@@ -1955,8 +1957,10 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 : n.type === "reply" ? "replied to your comment"
                 : n.type === "reaction" ? "reacted to your review"
                 : n.type === "mention" ? "mentioned you"
+                : n.type === "album_added" ? "was added — rate it now"
                 : "",
               reviewId: n.referenceId,
+              album: n.album || null,
               date: n.createdAt ? new Date(n.createdAt).toISOString() : "",
               read: n.read,
             }));
@@ -3472,6 +3476,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
       openThread(ref, { name: "notifications" });
     }
     else if (type === "dm" && ref) openConversationById(ref);
+    else if (type === "album_added" && ref) openAlbum(ref);
     else setView({ name: "notifications" });
   };
   useEffect(() => {
@@ -3960,7 +3965,9 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
       const d = await res.json().catch(() => ({}));
       if (res.status === 409 && d.albumId) { flash("That one's already here"); openAlbum(d.albumId); return; }
       if (!res.ok) { flash(d.error || "Couldn't send that. Please try again."); return; }
-      flash(d.alreadyRequested ? "Someone already asked for that one. It's in the queue" : "Thanks! We'll review it and add it soon");
+      flash(d.mine ? "You already asked for that one. We'll let you know when it's added"
+        : d.alreadyRequested ? "Others asked for that one too. We'll let you know when it's added"
+        : "Thanks! We'll let you know when it's added");
       setView(view.from || { name: "browse" });
     } catch (e) {
       flash("Couldn't reach noteblock. Check your connection and try again.");
@@ -5280,7 +5287,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 {albumRequests.map((r) => (
                   <div key={r.id} className="ui-sans" style={{ border: `1px solid ${LINE}`, padding: "14px 16px" }}>
-                    <div style={{ fontSize: 12.5, color: MUTE, marginBottom: 10 }}>requested by @{(r.requester || "unknown").toLowerCase()} · {relativeDate(r.createdAt)}</div>
+                    <div style={{ fontSize: 12.5, color: MUTE, marginBottom: 10 }}>requested by {(r.requesters || [r.requester]).map((u) => "@" + (u || "unknown").toLowerCase()).join(", ")} · {relativeDate(r.createdAt)}</div>
                     {r.addedAlbumId ? (
                       <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
                         <span style={{ fontSize: 14 }}><b>{r.title}</b> <span style={{ color: MUTE }}>{r.artistName}</span></span>
@@ -5310,7 +5317,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
 
         {/* ---------------- NOTIFICATIONS ---------------- */}
         {view.name === "notifications" && (() => {
-          const NOTIF_ICON = { reply: CornerUpLeft, reaction: Heart, follow: UserPlus, comment: MessageCircle, mention: AtSign };
+          const NOTIF_ICON = { reply: CornerUpLeft, reaction: Heart, follow: UserPlus, comment: MessageCircle, mention: AtSign, album_added: Check };
           const NOTIF_TEXT = { reaction: "reacted to your review", follow: "started following you", comment: "commented on your review", reply: "replied to your comment", mention: "mentioned you" };
           function relTimeNotif(dateStr) {
             if (!dateStr) return "";
@@ -5359,19 +5366,37 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                           style={{ display: "flex", alignItems: "center", gap: 13, padding: "13px 4px", borderTop: `1px solid ${LINE}`, cursor: "pointer" }}
                           onClick={() => {
                             if (n.type === "follow") { openUserProfile(n.fromUsername); }
+                            else if (n.type === "album_added") {
+                              if (n.album) setFetchedAlbums((prev) => (prev[n.album.id] ? prev : { ...prev, [n.album.id]: { ...n.album, artist: n.album.artistName || "", year: n.album.releaseYear || null } }));
+                              if (n.reviewId) openAlbum(n.reviewId);
+                            }
                             else if (n.reviewId) { openThread(n.reviewId, { name: "notifications" }); }
                           }}
                         >
                           <div style={{ width: 20, flexShrink: 0, display: "flex", justifyContent: "center", color: n.read ? MUTE : BLUE }}>
                             <Icon size={18} strokeWidth={n.type === "reaction" ? 1.4 : 1.7} fill={n.type === "reaction" && !n.read ? BLUE : "none"} />
                           </div>
-                          <div style={{ flexShrink: 0 }}>
-                            <Avatar username={n.fromUsername} size={38} />
-                          </div>
-                          <div style={{ flex: 1, minWidth: 0, fontSize: 14.5, color: "#444", lineHeight: 1.35, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                            <span style={{ fontWeight: 700, color: INK, cursor: "pointer" }} onClick={(e) => { e.stopPropagation(); openUserProfile(n.fromUsername); }}>@{(n.fromUsername || "").toLowerCase()}</span>
-                            {" "}{NOTIF_TEXT[n.type] || n.text}
-                          </div>
+                          {n.type === "album_added" ? (
+                            <>
+                              <div style={{ flexShrink: 0 }}>
+                                <AlbumCover album={n.album ? { ...n.album, artist: n.album.artistName } : {}} size={38} />
+                              </div>
+                              <div style={{ flex: 1, minWidth: 0, fontSize: 14.5, color: "#444", lineHeight: 1.35, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", textAlign: "left" }}>
+                                {n.album ? (<><span style={{ fontWeight: 700, color: INK }}>{n.album.title}</span> by {n.album.artistName}</>) : "an album you requested"}
+                                {" "}was added — <span style={{ color: BLUE, fontWeight: 600 }}>rate it now</span>
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div style={{ flexShrink: 0 }}>
+                                <Avatar username={n.fromUsername} size={38} />
+                              </div>
+                              <div style={{ flex: 1, minWidth: 0, fontSize: 14.5, color: "#444", lineHeight: 1.35, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                <span style={{ fontWeight: 700, color: INK, cursor: "pointer" }} onClick={(e) => { e.stopPropagation(); openUserProfile(n.fromUsername); }}>@{(n.fromUsername || "").toLowerCase()}</span>
+                                {" "}{NOTIF_TEXT[n.type] || n.text}
+                              </div>
+                            </>
+                          )}
                           <span style={{ fontSize: 12, color: "#b5b5b5", whiteSpace: "nowrap", flexShrink: 0 }}>{relTimeNotif(n.rawDate || n.date)}</span>
                         </div>
                       );
