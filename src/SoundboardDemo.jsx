@@ -1253,7 +1253,10 @@ function Spinner({ label = "loading…", size = 60 }) {
 // bar and its legend match: you = circle, the other user = square, community =
 // diamond. `onBar` centres it on its `left` position with a white outline so
 // overlapping markers stay readable.
-const COMMUNITY_GRAY = "#b4b4b4";
+// Community average: a light blue, distinct from the gray "you" circle and the
+// dark-blue user square. COMMUNITY_TEXT is a shade deeper so labels stay readable.
+const COMMUNITY_BLUE = "#8a9fd6";
+const COMMUNITY_TEXT = "#6a80bd";
 // A chat bubble that hugs its text. A wrapped block keeps its max-width even
 // when its longest line is much shorter, leaving a gap on the right; this
 // measures the widest rendered line and shrinks the bubble to it.
@@ -6760,14 +6763,14 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                     {/* Each person is a shape, used on the bar AND in the legend:
                         you = gray circle, them = blue square, community = diamond. */}
                     <div style={{ position: "relative", height: 10, background: LINE, margin: "0 8px" }}>
-                      {siteCommunityAvg !== null && <StatMark kind="diamond" color={COMMUNITY_GRAY} size={16} onBar style={{ left: `${siteCommunityAvg / 10 * 100}%` }} />}
-                      <StatMark kind="circle" color="#9a9a9a" size={16} onBar style={{ left: `${yourAvgNum / 10 * 100}%` }} />
-                      <StatMark kind="square" color={BLUE} size={15} onBar style={{ left: `${numericAvg / 10 * 100}%` }} />
+                      {siteCommunityAvg !== null && <StatMark kind="diamond" color={COMMUNITY_BLUE} size={12} onBar style={{ left: `${siteCommunityAvg / 10 * 100}%` }} />}
+                      <StatMark kind="circle" color="#9a9a9a" size={11} onBar style={{ left: `${yourAvgNum / 10 * 100}%` }} />
+                      <StatMark kind="square" color={BLUE} size={10} onBar style={{ left: `${numericAvg / 10 * 100}%` }} />
                     </div>
                     <div className="ui-sans" style={{ display: "flex", gap: 16, marginTop: 14, fontSize: 12, fontWeight: 600, flexWrap: "wrap" }}>
-                      <span style={{ color: "#9a9a9a", display: "inline-flex", alignItems: "center", gap: 6 }}><StatMark kind="circle" color="#9a9a9a" size={10} />you {yourAvgNum.toFixed(1)}</span>
-                      <span style={{ color: BLUE, display: "inline-flex", alignItems: "center", gap: 6 }}><StatMark kind="square" color={BLUE} size={9} />{statsName} {numericAvg.toFixed(1)}</span>
-                      {siteCommunityAvg !== null && <span style={{ color: "#a0a0a0", display: "inline-flex", alignItems: "center", gap: 6 }}><StatMark kind="diamond" color={COMMUNITY_GRAY} size={10} />community {siteCommunityAvg.toFixed(1)}</span>}
+                      <span style={{ color: "#9a9a9a", display: "inline-flex", alignItems: "center", gap: 6 }}><StatMark kind="circle" color="#9a9a9a" size={7} />you {yourAvgNum.toFixed(1)}</span>
+                      <span style={{ color: BLUE, display: "inline-flex", alignItems: "center", gap: 6 }}><StatMark kind="square" color={BLUE} size={6} />{statsName} {numericAvg.toFixed(1)}</span>
+                      {siteCommunityAvg !== null && <span style={{ color: COMMUNITY_TEXT, display: "inline-flex", alignItems: "center", gap: 6 }}><StatMark kind="diamond" color={COMMUNITY_BLUE} size={9} />community {siteCommunityAvg.toFixed(1)}</span>}
                     </div>
                   </div>
                 </div>
@@ -6828,12 +6831,12 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                       <div className="ui-sans" style={{ margin: "30px 2px 8px", fontSize: 13, fontWeight: 400, color: MUTE }}>you vs. the community</div>
                       <div style={{ position: "relative", height: 12, borderRadius: 0, background: LINE, margin: "0 2px" }}>
                         <div style={{ position: "absolute", top: 0, left: 0, height: 12, width: `${(siteCommunityAvg / 10 * 100).toFixed(1)}%`, borderRadius: 0, background: `linear-gradient(90deg, ${BLUE}99, ${BLUE})` }} />
-                        <StatMark kind="diamond" color={COMMUNITY_GRAY} size={16} onBar style={{ left: `${siteCommunityAvg / 10 * 100}%` }} />
-                        <StatMark kind={statsIsOwn ? "circle" : "square"} color={statsIsOwn ? INK : BLUE} size={16} onBar style={{ left: `${numericAvg / 10 * 100}%` }} />
+                        <StatMark kind="diamond" color={COMMUNITY_BLUE} size={12} onBar style={{ left: `${siteCommunityAvg / 10 * 100}%` }} />
+                        <StatMark kind={statsIsOwn ? "circle" : "square"} color={statsIsOwn ? INK : BLUE} size={11} onBar style={{ left: `${numericAvg / 10 * 100}%` }} />
                       </div>
                       <div className="ui-sans" style={{ display: "flex", justifyContent: "space-between", fontSize: 12, fontWeight: 400, color: MUTE, margin: "11px 2px 0" }}>
-                        <span style={{ color: BLUE, display: "inline-flex", alignItems: "center", gap: 6 }}><StatMark kind="diamond" color={COMMUNITY_GRAY} size={10} />community avg {siteCommunityAvg.toFixed(1)}</span>
-                        <span style={{ color: INK, display: "inline-flex", alignItems: "center", gap: 6 }}><StatMark kind={statsIsOwn ? "circle" : "square"} color={statsIsOwn ? INK : BLUE} size={statsIsOwn ? 10 : 9} />{statsIsOwn ? "you" : statsName} {numericAvg.toFixed(1)}</span>
+                        <span style={{ color: COMMUNITY_TEXT, display: "inline-flex", alignItems: "center", gap: 6 }}><StatMark kind="diamond" color={COMMUNITY_BLUE} size={9} />community avg {siteCommunityAvg.toFixed(1)}</span>
+                        <span style={{ color: INK, display: "inline-flex", alignItems: "center", gap: 6 }}><StatMark kind={statsIsOwn ? "circle" : "square"} color={statsIsOwn ? INK : BLUE} size={statsIsOwn ? 7 : 6} />{statsIsOwn ? "you" : statsName} {numericAvg.toFixed(1)}</span>
                       </div>
                     </>
                   )}
