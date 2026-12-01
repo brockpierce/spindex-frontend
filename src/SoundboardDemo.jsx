@@ -3453,7 +3453,12 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   pushTapRef.current = (d) => {
     const type = d.nbType, ref = d.nbRef, user = d.nbUser;
     if (type === "follow" && user) openUserProfile(user, { name: "notifications" });
-    else if ((type === "comment" || type === "reply" || type === "mention" || type === "like") && ref) openThread(ref, { name: "notifications" });
+    else if ((type === "comment" || type === "reply" || type === "mention" || type === "like") && ref) {
+      // Land on notifications first, so if the post can't be fetched you're
+      // left where the in-app notification is, not on whatever screen was open.
+      setView({ name: "notifications" });
+      openThread(ref, { name: "notifications" });
+    }
     else if (type === "dm" && ref) openConversationById(ref);
     else setView({ name: "notifications" });
   };
