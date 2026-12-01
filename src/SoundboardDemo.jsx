@@ -3714,6 +3714,42 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
       .catch(() => {});
   }
 
+  // Last stops for openThread: a shared mix, then a question-of-the-day answer.
+  // Push taps land here when the post isn't in an already-loaded feed.
+  function openShareOrQotd(id, from) {
+    apiFetch(BACKEND_URL + "/api/mix-shares/" + id)
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((d) => {
+        if (d.share) {
+          const sh = d.share;
+          setThreadReview({ itemType: "sharemix", id: sh.id, username: sh.username, mixId: sh.mixId, mixType: sh.mixType, caption: sh.caption, date: sh.date ? new Date(sh.date).toISOString() : "" });
+          setView({ name: "thread", reviewId: id, from: from || view });
+          loadInteractions([id]);
+          if (sh.mixId && !feedMixes[sh.mixId]) {
+            apiFetch(BACKEND_URL + "/api/mixes/" + sh.mixId)
+              .then((r) => r.json())
+              .then((m) => { if (m.mix) setFeedMixes((prev) => ({ ...prev, [m.mix.id]: m.mix })); })
+              .catch(() => {});
+          }
+          return;
+        }
+        return apiFetch(BACKEND_URL + "/api/qotd/item/" + id)
+          .then((r) => (r.ok ? r.json() : {}))
+          .then((q) => {
+            if (!q.item) { flash("Couldn't open that — it may have been deleted."); return; }
+            const it = q.item;
+            setThreadReview({ itemType: "qotd", id: it.id, username: it.username, albumId: it.albumId, questionText: it.questionText, date: it.date ? new Date(it.date).toISOString() : "" });
+            setView({ name: "thread", reviewId: id, from: from || view });
+            loadInteractions([id]);
+            if (it.album && !fetchedAlbums[it.album.id]) {
+              const a = it.album;
+              setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } }));
+            }
+          });
+      })
+      .catch(() => { flash("Couldn't open that."); });
+  }
+
   function openThread(reviewId, from) {
     const allFeed = [...(publicFeedItems || []), ...(feed || [])];
     const feedItem = allFeed.find((i) => i.id === reviewId);
@@ -3765,7 +3801,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                   apiFetch(BACKEND_URL + "/api/relistens/item/" + reviewId)
                     .then((rr) => (rr.ok ? rr.json() : {}))
                     .then((rd) => {
-                      if (!rd.relisten) { flash("Couldn't open that — it may have been deleted."); return; }
+                      if (!rd.relisten) { openShareOrQotd(reviewId, from); return; }
                       const rl = rd.relisten;
                       setThreadReview({ ...relistenFeedCard(rl), username: rl.username });
                       setView({ name: "thread", reviewId, from: from || view });
@@ -5262,7 +5298,45 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                   <button title="Share" onClick={async () => { const r = await nativeShare({ title: "noteblock", text: `@${(rev.username || "").toLowerCase()} on noteblock`, url: "https://mynoteblock.com" }); if (r === "copied") flash("Link copied"); }} style={{ marginLeft: "auto", background: "none", border: "none", cursor: "pointer", color: MUTE, padding: 0, display: "inline-flex", alignItems: "center" }}><Send size={14} strokeWidth={1.8} /></button>
                   <span className="ui-sans" style={{ fontSize: 11, color: MUTE, marginLeft: 10 }}>{relativeDate(rev.date)}</span>
                 </div>
-                {rev.itemType === "textpost" ? (
+                {rev.itemType === "sharemix" ? (() => {
+                  const mix = [...albumMixes, ...savedAlbumMixes, ...songMixes, ...savedSongMixes].find((m) => m.id === rev.mixId) || feedMixes[rev.mixId];
+                  if (!mix) return <div style={{ display: "flex", justifyContent: "center", padding: "14px 0" }}><Spinner label="loading…" /></div>;
+                  const mixAlbums = (mix.albums || []).slice(0, 3);
+                  return (
+                    <div onClick={() => setView({ name: rev.mixType === "song" ? "songMixDetail" : "albumMixDetail", id: mix.id, mix, from: view })} style={{ display: "flex", gap: 16, alignItems: "center", cursor: "pointer", background: "#f7f8fa", padding: "14px 16px", marginBottom: 12 }}>
+                      {rev.mixType === "song" ? <SongMixCover mix={mix} size={72} /> : (
+                        <div style={{ position: "relative", width: 80, height: 80, flexShrink: 0 }}>
+                          {mixAlbums.map((a, idx) => (
+                            <div key={a.albumId} style={{ position: "absolute", left: idx * 10, top: idx * 10, zIndex: 3 - idx, overflow: "hidden", boxShadow: "0 2px 8px rgba(0,0,0,0.15)", width: 56, height: 56 }}>
+                              <AlbumCover album={fetchedAlbums[a.albumId] || albumById(a.albumId)} size={56} />
+                            </div>
+                          ))}
+                          {mixAlbums.length === 0 && <ListMusic size={54} color={LINE} strokeWidth={1.4} />}
+                        </div>
+                      )}
+                      <div className="ui-sans" style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, color: BLUE, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 4 }}>mix</div>
+                        <div style={{ fontSize: 15, fontWeight: 700, color: INK, lineHeight: 1.3 }}>{mix.title}</div>
+                        <div style={{ fontSize: 12, color: MUTE, marginTop: 4 }}>{rev.mixType === "song" ? (mix.tracks || []).length + " tracks" : (mix.albums || []).length + " albums"}</div>
+                      </div>
+                    </div>
+                  );
+                })() : rev.itemType === "qotd" ? (
+                  <div style={{ marginBottom: 12 }}>
+                    <div className="ui-sans" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.04em", color: BLUE, marginBottom: 8, display: "flex", alignItems: "center", gap: 5, textAlign: "left" }}>
+                      <Plus size={11} strokeWidth={1.5} /> QOTD: {rev.questionText}
+                    </div>
+                    <div onClick={() => openAlbum(rev.albumId)} style={{ display: "flex", gap: 12, cursor: "pointer" }}>
+                      <AlbumCover album={album} size={56} />
+                      <div className="ui-sans" style={{ flex: 1, display: "flex", alignItems: "center", textAlign: "left" }}>
+                        <div>
+                          <div style={{ fontSize: 13.5 }}>{album.title}</div>
+                          <div style={{ fontSize: 11, color: MUTE }}>{album.artist || album.artistName}</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : rev.itemType === "textpost" ? (
                   <div>
                     <div className="ui-sans" style={{ fontSize: 14, color: INK, lineHeight: 1.6, marginBottom: 12, textAlign: "left" }}>
                       <CommentText text={rev.text} onOpenProfile={openUserProfile} />
@@ -5311,7 +5385,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 )}
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingTop: 10, borderTop: "1px solid " + LINE }}>
                   <ReactionBar reactions={reviewReactions[rev.id] || { heart: [], frown: [] }} onReact={(kind) => toggleReaction(rev.id, kind)} currentUsername={profile.username} />
-                  {rev.itemType !== "textpost" && <ShareButton kind="review" album={album} username={rev.username} rating={rev.rating} reviewText={rev.text} />}
+                  {rev.itemType !== "textpost" && rev.itemType !== "sharemix" && rev.itemType !== "qotd" && <ShareButton kind="review" album={album} username={rev.username} rating={rev.rating} reviewText={rev.text} />}
                 </div>
               </div>
               <div style={{ background: "#fafbfc", borderRadius: 0, border: "1px solid " + LINE, borderTop: "none", padding: "16px 16px 20px", textAlign: "left" }}>
