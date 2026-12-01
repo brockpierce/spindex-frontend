@@ -3453,7 +3453,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   pushTapRef.current = (d) => {
     const type = d.nbType, ref = d.nbRef, user = d.nbUser;
     if (type === "follow" && user) openUserProfile(user, { name: "notifications" });
-    else if ((type === "comment" || type === "reply" || type === "mention") && ref) openThread(ref, { name: "notifications" });
+    else if ((type === "comment" || type === "reply" || type === "mention" || type === "like") && ref) openThread(ref, { name: "notifications" });
     else if (type === "dm" && ref) openConversationById(ref);
     else setView({ name: "notifications" });
   };
