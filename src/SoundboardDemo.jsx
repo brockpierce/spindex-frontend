@@ -3128,7 +3128,10 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                     <div style={{ marginTop: 22, borderTop: `1px solid ${LINE}`, paddingTop: 18 }}>
                       <div style={{ fontSize: 13, fontWeight: 600, color: "#6b6b74", letterSpacing: "0.01em" }}>moderation <span style={{ fontWeight: 400, color: MUTE }}>(admin)</span></div>
                       <div style={{ fontSize: 11, color: MUTE, marginTop: 4, marginBottom: 12 }}>view and clear user reports</div>
-                      <button className="sb-btn" onClick={openAdminReports}>review reports</button>
+                      <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                        <button className="sb-btn" onClick={openAdminReports}>review reports</button>
+                        <button className="sb-btn" onClick={openAdminAlbumRequests}>album requests</button>
+                      </div>
                     </div>
                   )}
 
@@ -3239,6 +3242,12 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   const [activityItems, setActivityItems] = useState([]);
   const [adminReports, setAdminReports] = useState([]);
   const [adminReportsLoading, setAdminReportsLoading] = useState(false);
+  // Missing-album requests: the user's form, and the admin's review queue.
+  const [reqArtist, setReqArtist] = useState("");
+  const [reqTitle, setReqTitle] = useState("");
+  const [reqSending, setReqSending] = useState(false);
+  const [albumRequests, setAlbumRequests] = useState([]);
+  const [albumRequestsLoading, setAlbumRequestsLoading] = useState(false);
   const [activityCounts, setActivityCounts] = useState({ posts: 0, likes: 0, comments: 0 });
   const [activityFilter, setActivityFilter] = useState("reviews");
   const [activityCursor, setActivityCursor] = useState(null);
@@ -3922,6 +3931,79 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
     setActivityCursor(null);
     setView({ name: "activity", username, userId, isOwn, from: view });
     loadActivity(username, "reviews");
+  }
+
+  // Ask for an album the catalog is missing. Goes to the admin for approval.
+  function openRequestAlbum(prefill = {}) {
+    setReqArtist(prefill.artistName || "");
+    setReqTitle(prefill.title || "");
+    setView({ name: "requestAlbum", from: view });
+    window.scrollTo(0, 0);
+  }
+
+  async function submitAlbumRequest() {
+    const artistName = reqArtist.trim(), title = reqTitle.trim();
+    if (!artistName || !title) { flash("Add the artist and the album title"); return; }
+    setReqSending(true);
+    try {
+      const res = await apiFetch(`${BACKEND_URL}/api/album-requests`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ artistName, title }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (res.status === 409 && d.albumId) { flash("That one's already here"); openAlbum(d.albumId); return; }
+      if (!res.ok) { flash(d.error || "Couldn't send that. Please try again."); return; }
+      flash(d.alreadyRequested ? "Someone already asked for that one. It's in the queue" : "Thanks! We'll review it and add it soon");
+      setView(view.from || { name: "browse" });
+    } catch (e) {
+      flash("Couldn't reach noteblock. Check your connection and try again.");
+    } finally {
+      setReqSending(false);
+    }
+  }
+
+  // Admin: the album request queue. Each row's title/artist are editable
+  // before approving; approving adds the album, then offers its page so the
+  // cover can be added there.
+  function loadAlbumRequests() {
+    setAlbumRequestsLoading(true);
+    apiFetch(`${BACKEND_URL}/api/album-requests`)
+      .then((r) => (r.ok ? r.json() : { requests: [] }))
+      .then((d) => setAlbumRequests(Array.isArray(d.requests) ? d.requests : []))
+      .catch(() => setAlbumRequests([]))
+      .finally(() => setAlbumRequestsLoading(false));
+  }
+
+  function openAdminAlbumRequests() {
+    setView({ name: "adminAlbumRequests", from: view });
+    window.scrollTo(0, 0);
+    loadAlbumRequests();
+  }
+
+  function editAlbumRequest(id, field, value) {
+    setAlbumRequests((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)));
+  }
+
+  function approveAlbumRequest(r) {
+    if (!r.title.trim() || !r.artistName.trim()) { flash("Title and artist can't be empty"); return; }
+    apiJson(`${BACKEND_URL}/api/album-requests/${r.id}/approve`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: r.title, artistName: r.artistName }),
+    })
+      .then((d) => {
+        const a = d.album;
+        if (a) setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } }));
+        setAlbumRequests((prev) => prev.map((x) => (x.id === r.id ? { ...x, addedAlbumId: a && a.id, existed: !!d.existed } : x)));
+        flash(d.existed ? "Already in the catalog" : "Album added");
+      })
+      .catch((err) => flash(err.message));
+  }
+
+  function rejectAlbumRequest(r) {
+    setAlbumRequests((prev) => prev.filter((x) => x.id !== r.id));
+    apiFetch(`${BACKEND_URL}/api/album-requests/${r.id}`, { method: "DELETE" }).catch(() => {});
   }
 
   // Admin moderation queue.
@@ -5147,6 +5229,70 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
           </div>
         )}
 
+        {/* ---------------- REQUEST AN ALBUM ---------------- */}
+        {view.name === "requestAlbum" && (
+          <div style={{ maxWidth: 480, margin: "0 auto", textAlign: "left" }}>
+            <div className="ui-sans" onClick={() => setView(view.from || { name: "browse" })} style={{ display: "flex", alignItems: "center", gap: 6, color: MUTE, fontSize: 12.5, marginBottom: 16, cursor: "pointer" }}>
+              <ChevronLeft size={14} /> back
+            </div>
+            <div className="ui-sans" style={{ fontSize: 20, fontWeight: 400, marginBottom: 4 }}>request an album</div>
+            <div className="ui-sans" style={{ fontSize: 13, color: MUTE, marginBottom: 20, lineHeight: 1.5 }}>missing something? tell us the artist and the album title. we'll review it and add it to noteblock.</div>
+            {[["artist", reqArtist, setReqArtist, "e.g. Radiohead"], ["album title", reqTitle, setReqTitle, "e.g. In Rainbows"]].map(([label, value, set, ph]) => (
+              <label key={label} className="ui-sans" style={{ display: "block", marginBottom: 14 }}>
+                <div style={{ fontSize: 12, color: MUTE, marginBottom: 6 }}>{label}</div>
+                <input value={value} maxLength={200} placeholder={ph} onChange={(e) => set(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submitAlbumRequest(); }} style={{ width: "100%", boxSizing: "border-box", border: "1px solid " + LINE, borderRadius: 0, padding: "10px 12px", fontSize: 15, outline: "none", background: BG, color: INK }} />
+              </label>
+            ))}
+            <button className="sb-btn" disabled={reqSending || !reqArtist.trim() || !reqTitle.trim()} onClick={submitAlbumRequest} style={{ marginTop: 6, opacity: reqSending || !reqArtist.trim() || !reqTitle.trim() ? 0.5 : 1 }}>
+              {reqSending ? "sending…" : "send request"}
+            </button>
+          </div>
+        )}
+
+        {/* ---------------- ADMIN: ALBUM REQUESTS ---------------- */}
+        {view.name === "adminAlbumRequests" && (
+          <div style={{ maxWidth: 720, margin: "0 auto", textAlign: "left" }}>
+            <div className="ui-sans" onClick={() => setView(view.from || { name: "settings", from: { name: "profile" } })} style={{ display: "flex", alignItems: "center", gap: 6, color: MUTE, fontSize: 12.5, marginBottom: 16, cursor: "pointer" }}>
+              <ChevronLeft size={14} /> back
+            </div>
+            <div className="ui-sans" style={{ fontSize: 20, fontWeight: 400, marginBottom: 2 }}>album requests</div>
+            <div className="ui-sans" style={{ fontSize: 12.5, color: MUTE, marginBottom: 18 }}>{albumRequests.filter((r) => !r.addedAlbumId).length} waiting · fix the title or artist if needed, then approve</div>
+            {albumRequestsLoading ? (
+              <div style={{ display: "flex", justifyContent: "center", padding: "24px 0" }}><Spinner label="loading requests…" /></div>
+            ) : albumRequests.length === 0 ? (
+              <div className="ui-sans" style={{ fontSize: 13.5, color: MUTE, padding: "16px 0" }}>no album requests.</div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                {albumRequests.map((r) => (
+                  <div key={r.id} className="ui-sans" style={{ border: `1px solid ${LINE}`, padding: "14px 16px" }}>
+                    <div style={{ fontSize: 12.5, color: MUTE, marginBottom: 10 }}>requested by @{(r.requester || "unknown").toLowerCase()} · {relativeDate(r.createdAt)}</div>
+                    {r.addedAlbumId ? (
+                      <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+                        <span style={{ fontSize: 14 }}><b>{r.title}</b> <span style={{ color: MUTE }}>{r.artistName}</span></span>
+                        <span style={{ fontSize: 12.5, color: "#2e7d32", fontWeight: 600 }}>{r.existed ? "already in catalog" : "added"}</span>
+                        <button onClick={() => openAlbum(r.addedAlbumId)} style={{ background: "transparent", border: "none", color: BLUE, fontSize: 13, cursor: "pointer", padding: 0 }}>open album to add cover</button>
+                      </div>
+                    ) : (
+                      <>
+                        {[["artistName", "artist"], ["title", "album title"]].map(([field, label]) => (
+                          <label key={field} style={{ display: "block", marginBottom: 10 }}>
+                            <div style={{ fontSize: 11.5, color: MUTE, marginBottom: 4 }}>{label}</div>
+                            <input value={r[field]} maxLength={200} onChange={(e) => editAlbumRequest(r.id, field, e.target.value)} style={{ width: "100%", boxSizing: "border-box", border: "1px solid " + LINE, borderRadius: 0, padding: "8px 10px", fontSize: 14, outline: "none", background: BG, color: INK }} />
+                          </label>
+                        ))}
+                        <div style={{ display: "flex", gap: 16, alignItems: "center", marginTop: 4 }}>
+                          <button onClick={() => approveAlbumRequest(r)} style={{ background: "transparent", border: "none", color: BLUE, fontSize: 13, cursor: "pointer", padding: 0, fontWeight: 600 }}>approve</button>
+                          <button onClick={() => rejectAlbumRequest(r)} style={{ background: "transparent", border: "none", color: "#c0392b", fontSize: 13, cursor: "pointer", padding: 0 }}>reject</button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* ---------------- NOTIFICATIONS ---------------- */}
         {view.name === "notifications" && (() => {
           const NOTIF_ICON = { reply: CornerUpLeft, reaction: Heart, follow: UserPlus, comment: MessageCircle, mention: AtSign };
@@ -6021,6 +6167,8 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               {!artistLoading && (
                 <div className="ui-sans" style={{ fontSize: 13, color: MUTE, marginTop: 6 }}>
                   {artistAlbums.length} release{artistAlbums.length !== 1 ? "s" : ""}
+                  {" · "}
+                  <span onClick={() => openRequestAlbum({ artistName: view.artistName })} style={{ color: BLUE, cursor: "pointer" }}>missing one? request it</span>
                 </div>
               )}
             </div>
@@ -6281,6 +6429,12 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             {!albumSearchLoading && filtered.length === 0 && query.trim() && (
               <div className="ui-sans" style={{ padding: "40px 0", textAlign: "center", color: MUTE, fontSize: 13 }}>
                 no results for "{query}". we may still be finding it. try again in a moment.
+              </div>
+            )}
+            {!albumSearchLoading && query.trim() && (
+              <div className="ui-sans" style={{ textAlign: "center", fontSize: 13, color: MUTE, padding: filtered.length === 0 ? "0 0 32px" : "28px 0 8px" }}>
+                can't find an album?{" "}
+                <span onClick={() => openRequestAlbum()} style={{ color: BLUE, cursor: "pointer", fontWeight: 600 }}>request it</span>
               </div>
             )}
             </>)}
