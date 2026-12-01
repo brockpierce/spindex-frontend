@@ -3701,6 +3701,9 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   const [artistLoading, setArtistLoading] = useState(false);
   const [tagResultAlbums, setTagResultAlbums] = useState([]);
   const [tagResultLoading, setTagResultLoading] = useState(false);
+  // The first page of a tag failed to load (server busy, offline). Shown as an
+  // error with a retry, not as "0 albums", which looked like the tag was empty.
+  const [tagLoadFailed, setTagLoadFailed] = useState(false);
   const [showAllOwnReviews, setShowAllOwnReviews] = useState(false);
   const [showAllUserReviews, setShowAllUserReviews] = useState(false);
   const [showFavPicker, setShowFavPicker] = useState(false);
@@ -4278,11 +4281,11 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   // decade changed); later offsets append ("show more"). Backend-driven so tags
   // persist across users and sessions.
   function loadTagPage(tag, decade, offset) {
-    if (offset === 0) { setTagResultLoading(true); setTagResultAlbums([]); }
+    if (offset === 0) { setTagResultLoading(true); setTagResultAlbums([]); setTagLoadFailed(false); }
     else setTagPage((p) => ({ ...p, loadingMore: true }));
     const qs = `offset=${offset}&limit=48${decade ? `&decade=${decade}` : ""}`;
     apiFetch(`${BACKEND_URL}/api/tags/${encodeURIComponent(tag)}/albums?${qs}`)
-      .then((r) => r.json())
+      .then((r) => { if (!r.ok) throw new Error("tag load failed"); return r.json(); })
       .then((data) => {
         const albums = (data.albums || []).map((a) => ({
           ...a,
@@ -4305,7 +4308,11 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
           setFetchedAlbums((prev) => prev[a.id] ? prev : { ...prev, [a.id]: a });
         });
       })
-      .catch(() => { if (offset === 0) setTagResultAlbums([]); setTagPage((p) => ({ ...p, loadingMore: false })); })
+      .catch(() => {
+        if (offset === 0) { setTagResultAlbums([]); setTagLoadFailed(true); }
+        else flash("Couldn't load more. Try again.");
+        setTagPage((p) => ({ ...p, loadingMore: false }));
+      })
       .finally(() => { if (offset === 0) setTagResultLoading(false); });
   }
 
@@ -6223,9 +6230,16 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
                 <div className="ui-sans" style={{ fontSize: 22, fontWeight: 400 }}>#{tag}</div>
               </div>
+              {tagLoadFailed && !tagResultLoading ? (
+                <div className="ui-sans" style={{ fontSize: 13.5, color: MUTE, marginBottom: 28 }}>
+                  couldn't load #{tag} right now.{" "}
+                  <span onClick={() => loadTagPage(tag, tagDecade, 0)} style={{ color: BLUE, cursor: "pointer", fontWeight: 600 }}>try again</span>
+                </div>
+              ) : (
               <div className="ui-sans" style={{ fontSize: 13, color: MUTE, marginBottom: 28 }}>
                 {tagPage.totalAll} album{tagPage.totalAll !== 1 ? "s" : ""} · {matchedAlbum.length + matchedSong.length} mix{matchedAlbum.length + matchedSong.length !== 1 ? "es" : ""}
               </div>
+              )}
 
               {matchedAlbums.length > 0 && (
                 <div style={{ marginBottom: 32 }}>
@@ -6334,7 +6348,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 </div>
               )}
 
-              {matchedAlbums.length === 0 && matchedAlbum.length === 0 && matchedSong.length === 0 && (
+              {!tagLoadFailed && !tagResultLoading && matchedAlbums.length === 0 && matchedAlbum.length === 0 && matchedSong.length === 0 && (
                 <div className="ui-sans" style={{ color: MUTE, fontSize: 13.5 }}>no albums or mixes tagged #{tag} yet.</div>
               )}
             </div>
