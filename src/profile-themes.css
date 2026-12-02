@@ -280,3 +280,12 @@
 @keyframes aeroFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-18px); } }
 .aero-bubble { will-change: transform; }
 @media (prefers-reduced-motion: reduce) { .aero-bubble { animation: none !important; } }
+
+/* Paint theme: the profile picture fills the hand-drawn frame edge to edge,
+   so a round avatar (visitor view) is squared off and stretched to fit. */
+.nb-paint-avatar > * {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 0 !important;
+}
+.nb-paint-avatar img { object-fit: cover; }

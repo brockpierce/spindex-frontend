@@ -5,6 +5,7 @@ const LOGO_DATA_URI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAY
 import { Search, Heart, Plus, X, ChevronLeft, ChevronRight, User, ListMusic, Check, Settings, Pencil, Bell, Frown, MessageCircle, Send, CornerUpLeft, UserPlus, AtSign } from "lucide-react";
 import { installPullToRefresh } from "./native/pullToRefresh.js";
 import { initPush, registerIfGranted, askForPush, storedPushToken, forgetPushToken } from "./native/push.js";
+import { purchasesAvailable, initPurchases, getProPackage, buyPro, restorePro, logOutPurchases } from "./native/purchases.js";
 import { Capacitor } from "@capacitor/core";
 import { Share } from "@capacitor/share";
 
@@ -1283,6 +1284,20 @@ function DmBubble({ style, children }) {
   return <div ref={ref} style={{ ...style, boxSizing: "border-box" }}><span>{children}</span></div>;
 }
 
+// The little "PRO" tag: on locked themes/colours, the Pro row and screen.
+function ProTag({ big = false }) {
+  return (
+    <span className="ui-sans" style={{ display: "inline-block", fontSize: big ? 12 : 9.5, fontWeight: 800, letterSpacing: "0.08em", color: "#fff", background: "#1F388A", padding: big ? "3px 8px" : "2px 5px", lineHeight: 1.2, flexShrink: 0 }}>PRO</span>
+  );
+}
+
+// Next to a profile's @handle: PRO for subscribers. Beta members get no
+// visible badge; their perk is just keeping the themes they had.
+function TierBadge({ isPro }) {
+  if (isPro) return <span style={{ marginLeft: 8, verticalAlign: "middle", display: "inline-flex" }}><ProTag /></span>;
+  return null;
+}
+
 function StatMark({ kind, color, size = 10, onBar = false, style }) {
   const base = onBar
     ? { position: "absolute", top: "50%", transform: "translate(-50%,-50%)", boxShadow: "0 0 0 2px #fff", zIndex: kind === "diamond" ? 1 : 2 }
@@ -1569,13 +1584,23 @@ export default function SoundboardDemo() {
     try { return localStorage.getItem("spindex_accent") || null; } catch (e) { return null; }
   });
   function chooseAccent(hex) {
+    const prevAccent = customAccent;
     setCustomAccent(hex);
     try { localStorage.setItem("spindex_accent", hex); } catch (e) {}
     apiFetch(`${BACKEND_URL}/api/users/profile`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ accentColor: hex }),
-    }).catch(() => {});
+    })
+      .then((r) => {
+        if (r.status === 403) {
+          // Custom colours are Pro: put the old one back and show what Pro is.
+          setCustomAccent(prevAccent);
+          try { prevAccent ? localStorage.setItem("spindex_accent", prevAccent) : localStorage.removeItem("spindex_accent"); } catch (e) {}
+          openPro();
+        }
+      })
+      .catch(() => {});
   }
   const [darkMode, setDarkMode] = useState(false);
   const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && window.innerWidth < 600);
@@ -1701,7 +1726,8 @@ export default function SoundboardDemo() {
       .catch((err) => {
         // Rejected (e.g. drawing too large): put the old values back.
         setProfile((prev) => ({ ...prev, ...before }));
-        flash(err.message);
+        if (err.status === 403) openPro(); // a Pro theme
+        else flash(err.message);
       });
   }
   function saveProfileTheme(theme) { saveProfileField({ profileTheme: theme }); }
@@ -3025,6 +3051,17 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 </div>
 
                 <div style={{ borderTop: `1px solid ${LINE}`, marginTop: 20, paddingTop: 18, textAlign: "left" }}>
+                  {(proGating || isAdminUser) && (
+                    <div onClick={openPro} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") openPro(); }}
+                      style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", border: `1px solid ${BLUE}`, marginBottom: 20, cursor: "pointer" }}>
+                      <ProTag />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 14, fontWeight: 700, color: INK }}>{proStatus.isPro ? "You're Noteblock Pro" : "Noteblock Pro"}</div>
+                        <div style={{ fontSize: 12, color: MUTE, marginTop: 2 }}>{proStatus.isPro ? "thanks for supporting Noteblock" : "every theme, any accent color, and a Pro badge"}</div>
+                      </div>
+                      <ChevronRight size={16} color={MUTE} />
+                    </div>
+                  )}
                   {true && (() => {
                     const isPreset = Object.values(ACCENTS).some((a) => a.value.toLowerCase() === BLUE.toLowerCase());
                     const isCustom = !isPreset;
@@ -3048,7 +3085,8 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                           );
                         })}
                         <label
-                          title="Pick a custom color"
+                          title={customAccentAllowed ? "Pick a custom color" : "Custom colors are part of Noteblock Pro"}
+                          onClick={(e) => { if (!customAccentAllowed) { e.preventDefault(); openPro(); } }}
                           style={{
                             position: "relative", width: 34, height: 34, cursor: "pointer",
                             display: "inline-flex", alignItems: "center", justifyContent: "center",
@@ -3065,7 +3103,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                             aria-label="Pick a custom accent color"
                           />
                         </label>
-                        <span style={{ fontSize: 14, color: "#8a8a92", marginLeft: 4 }}>custom</span>
+                        <span style={{ fontSize: 14, color: "#8a8a92", marginLeft: 4, display: "inline-flex", alignItems: "center", gap: 6 }}>custom{!customAccentAllowed && <ProTag />}</span>
                       </div>
                     </>
                     );
@@ -3109,21 +3147,35 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                   <div style={{ marginTop: 22 }}>
                     <div style={{ fontSize: 13, fontWeight: 600, color: "#6b6b74", marginBottom: 12, letterSpacing: "0.01em" }}>profile theme</div>
                     <div style={{ border: "1px solid #D0D0D0" }}>
-                      {THEME_ROWS.filter((t) => !t.adminOnly || profile.username === ADMIN_USERNAME).map((t, i) => {
+                      {THEME_ROWS.filter((t) => !t.adminOnly || profile.username === ADMIN_USERNAME || proGating).map((t, i) => {
                         const sel = (draftTheme || "") === t.key;
+                        const locked = !themeAllowed(t.key);
+                        const pickTheme = () => (locked ? openPro() : setDraftTheme(t.key));
                         return (
                           <div key={t.key || "default"} style={{ borderTop: i === 0 ? "none" : "1px solid #E3E3E3", background: sel ? "#F5F7FB" : "transparent" }}>
                             <div
                               role="button"
                               tabIndex={0}
-                              onClick={() => setDraftTheme(t.key)}
-                              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDraftTheme(t.key); } }}
+                              onClick={pickTheme}
+                              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickTheme(); } }}
                               style={{ display: "grid", gridTemplateColumns: "16px 1fr", gap: 10, alignItems: "center", padding: "7px 12px", cursor: "pointer" }}
                             >
                               <div style={{ width: 16, height: 16, border: "2px solid #000", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center" }}>
                                 {sel && <div style={{ width: 8, height: 8, background: "#1F388A" }} />}
                               </div>
-                              <div style={{ fontSize: 14, fontWeight: 700, color: INK, minWidth: 0 }}>{t.name}</div>
+                              <div style={{ fontSize: 14, fontWeight: 700, color: locked ? MUTE : INK, minWidth: 0, display: "flex", alignItems: "center", gap: 8 }}>
+                                {t.name}
+                                {locked && <ProTag />}
+                                {locked && (
+                                  <span
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={(e) => { e.stopPropagation(); startThemePreview(t.key); }}
+                                    onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); startThemePreview(t.key); } }}
+                                    style={{ marginLeft: "auto", fontSize: 12.5, fontWeight: 600, color: BLUE, cursor: "pointer" }}
+                                  >preview</span>
+                                )}
+                              </div>
                             </div>
                           </div>
                         );
@@ -3258,6 +3310,14 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   // jump to each album and add its cover.
   const [justAddedAlbums, setJustAddedAlbums] = useState([]);
   const [albumRequestsLoading, setAlbumRequestsLoading] = useState(false);
+  // noteblock Pro: the signed-in user's tier (from the server), and the
+  // purchase screen's state. Nothing is locked until Pro launches (proLaunched).
+  const [proStatus, setProStatus] = useState({ tier: "free", isPro: false, isBeta: false, proExpiresAt: null, proLaunched: false });
+  const [proPkg, setProPkg] = useState(null);
+  const [proBusy, setProBusy] = useState("");
+  // Trying on a locked theme: { theme, restore } while previewing, else null.
+  // Applied to the local profile only; never saved.
+  const [themePreview, setThemePreview] = useState(null);
   const [activityCounts, setActivityCounts] = useState({ posts: 0, likes: 0, comments: 0 });
   const [activityFilter, setActivityFilter] = useState("reviews");
   const [activityCursor, setActivityCursor] = useState(null);
@@ -4024,6 +4084,67 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
     apiFetch(`${BACKEND_URL}/api/album-requests/${r.id}`, { method: "DELETE" }).catch(() => {});
   }
 
+  // ---- noteblock Pro ----------------------------------------------------
+  const isAdminUser = profile.username === ADMIN_USERNAME;
+  const proGating = proStatus.proLaunched;
+  const userTier = isAdminUser ? "pro" : proStatus.tier;
+  function themeAllowed(key) {
+    if (!proGating || userTier === "pro") return true;
+    return (userTier === "beta" ? BETA_THEME_KEYS : FREE_THEME_KEYS).includes(key || "");
+  }
+  const customAccentAllowed = !proGating || userTier !== "free";
+
+  // bubble/channel draw on your OWN profile for the admin, for everyone once Pro
+  // launches (the server only lets entitled users keep them), and while previewing.
+  const fancyOwnTheme = isAdminUser || proGating || !!themePreview;
+  function startThemePreview(key) {
+    setThemePreview((cur) => ({ theme: key, restore: cur ? cur.restore : (profile.profileTheme || null) }));
+    setProfile((p) => ({ ...p, profileTheme: key || null }));
+    setView({ name: "profile" });
+    window.scrollTo(0, 0);
+  }
+
+  function openPro() {
+    setView({ name: "pro", from: view });
+    window.scrollTo(0, 0);
+    if (purchasesAvailable()) getProPackage().then(setProPkg).catch(() => setProPkg(null));
+  }
+  // After a purchase or restore: ask the server (which asks RevenueCat), so
+  // Pro applies right away instead of waiting for the webhook.
+  async function syncPro() {
+    const d = await apiJson(`${BACKEND_URL}/api/billing/sync`, { method: "POST" });
+    setProStatus(d);
+    return d;
+  }
+  async function subscribePro() {
+    if (!proPkg || proBusy) return;
+    setProBusy("buy");
+    try {
+      const r = await buyPro(proPkg);
+      if (r === "purchased") {
+        const d = await syncPro().catch(() => null);
+        flash(d && d.isPro ? "Welcome to Noteblock Pro!" : "Purchase complete. Pro will switch on in a moment");
+      }
+    } catch (e) {
+      flash("Couldn't complete the purchase. You weren't charged. Please try again.");
+    } finally {
+      setProBusy("");
+    }
+  }
+  async function restoreProPurchases() {
+    if (proBusy) return;
+    setProBusy("restore");
+    try {
+      const found = await restorePro();
+      const d = await syncPro().catch(() => null);
+      flash(found || (d && d.isPro) ? "Pro restored" : "No Noteblock Pro subscription found for this Apple ID");
+    } catch (e) {
+      flash("Couldn't restore purchases. Please try again.");
+    } finally {
+      setProBusy("");
+    }
+  }
+
   // Admin moderation queue.
   function loadAdminReports() {
     setAdminReportsLoading(true);
@@ -4203,10 +4324,29 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
       const pushToken = storedPushToken();
       if (pushToken) apiFetch(`${BACKEND_URL}/api/devices/${encodeURIComponent(pushToken)}`, { method: "DELETE" }).catch(() => {});
       forgetPushToken();
+      logOutPurchases();
     }
     apiFetch(`${BACKEND_URL}/api/auth/logout`, { method: "POST" }).catch(() => {});
     clearSession();
   }
+
+  // Leaving the profile ends a theme preview and puts the saved theme back.
+  useEffect(() => {
+    if (themePreview && view.name !== "profile") {
+      setProfile((p) => ({ ...p, profileTheme: themePreview.restore }));
+      setThemePreview(null);
+    }
+  }, [view.name]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // noteblock Pro: tier from the server, and RevenueCat keyed to this account.
+  useEffect(() => {
+    if (!authUser) { setProStatus((p) => ({ ...p, tier: "free", isPro: false, isBeta: false })); return; }
+    apiFetch(`${BACKEND_URL}/api/billing/status`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d) setProStatus(d); })
+      .catch(() => {});
+    if (authUser.id) initPurchases(authUser.id).catch(() => {});
+  }, [authUser]);
 
   // Terms-of-use acceptance gate (Apple Guideline 1.2 for user-generated
   // content). Acceptance is remembered on the account (authUser.termsVersion),
@@ -4675,7 +4815,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
         </div>
       )}
 
-      <div data-swipe-surface style={{ maxWidth: 920, margin: "0 auto", padding: ((view.name === "profile" && (profile.profileTheme === "mspaint" || ((profile.profileTheme === "bubble" || profile.profileTheme === "channel") && profile.username === ADMIN_USERNAME))) || (view.name === "userProfile" && (viewedUser?.profileTheme === "mspaint" || viewedUser?.profileTheme === "bubble" || viewedUser?.profileTheme === "channel"))) ? 0 : "28px 16px 64px", minHeight: "calc(100vh - 60px)", position: "relative", background: (view.name === "profile" ? (profile.pageBackground || "") : view.name === "userProfile" ? (viewedUser?.pageBackground || "") : "") || undefined, boxShadow: (view.name === "profile" ? (profile.pageBackground || "") : view.name === "userProfile" ? (viewedUser?.pageBackground || "") : "") ? `0 0 0 100vmax ${(view.name === "profile" ? profile.pageBackground : viewedUser?.pageBackground) || "transparent"}` : undefined, clipPath: (view.name === "profile" ? (profile.pageBackground || "") : view.name === "userProfile" ? (viewedUser?.pageBackground || "") : "") ? "inset(0 -100vmax)" : undefined, transition: "background 0.2s" }}>
+      <div data-swipe-surface style={{ maxWidth: 920, margin: "0 auto", padding: ((view.name === "profile" && (profile.profileTheme === "mspaint" || ((profile.profileTheme === "bubble" || profile.profileTheme === "channel") && fancyOwnTheme))) || (view.name === "userProfile" && (viewedUser?.profileTheme === "mspaint" || viewedUser?.profileTheme === "bubble" || viewedUser?.profileTheme === "channel"))) ? 0 : "28px 16px 64px", minHeight: "calc(100vh - 60px)", position: "relative", background: (view.name === "profile" ? (profile.pageBackground || "") : view.name === "userProfile" ? (viewedUser?.pageBackground || "") : "") || undefined, boxShadow: (view.name === "profile" ? (profile.pageBackground || "") : view.name === "userProfile" ? (viewedUser?.pageBackground || "") : "") ? `0 0 0 100vmax ${(view.name === "profile" ? profile.pageBackground : viewedUser?.pageBackground) || "transparent"}` : undefined, clipPath: (view.name === "profile" ? (profile.pageBackground || "") : view.name === "userProfile" ? (viewedUser?.pageBackground || "") : "") ? "inset(0 -100vmax)" : undefined, transition: "background 0.2s" }}>
         {/* TOAST */}
         {toast && (
           <div style={{ position: "sticky", top: 8, zIndex: 10, background: INK, color: BG, padding: "8px 14px", borderRadius: 0, fontSize: 12, marginBottom: 16, display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -5253,6 +5393,68 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {/* ---------------- NOTEBLOCK PRO ---------------- */}
+        {view.name === "pro" && (
+          <div className="ui-sans" style={{ maxWidth: 460, margin: "0 auto", textAlign: "left" }}>
+            <div onClick={() => setView(view.from || { name: "profile" })} style={{ display: "flex", alignItems: "center", gap: 6, color: MUTE, fontSize: 12.5, marginBottom: 18, cursor: "pointer" }}>
+              <ChevronLeft size={14} /> back
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
+              <div style={{ fontSize: 26, fontWeight: 800, color: INK, letterSpacing: "-0.01em" }}>Noteblock</div>
+              <ProTag big />
+            </div>
+            <div style={{ fontSize: 14, color: MUTE, marginBottom: 22, lineHeight: 1.5 }}>make your profile yours.</div>
+            <div style={{ border: `1px solid ${LINE}`, marginBottom: 22 }}>
+              {[
+                ["every profile theme", "terminal, netscape, bubble, channel, paint, and new ones as they come"],
+                ["any accent color", "pick any color you want, not just the presets"],
+                ["a PRO badge", "on your profile, so people know you support Noteblock"],
+              ].map(([t, d], i) => (
+                <div key={t} style={{ display: "flex", gap: 12, padding: "13px 14px", borderTop: i ? `1px solid ${LINE}` : "none" }}>
+                  <Check size={18} color={BLUE} strokeWidth={2.4} style={{ flexShrink: 0, marginTop: 1 }} />
+                  <div>
+                    <div style={{ fontSize: 14.5, fontWeight: 700, color: INK }}>{t}</div>
+                    <div style={{ fontSize: 12.5, color: MUTE, marginTop: 2, lineHeight: 1.45 }}>{d}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {proStatus.isBeta && !proStatus.isPro && (
+              <div style={{ fontSize: 13, color: INK, background: "#f5f7fb", border: `1px solid ${LINE}`, padding: "10px 12px", marginBottom: 18, lineHeight: 1.5 }}>
+                <b>you're a beta member.</b> terminal, netscape and custom colors stay free for you. Pro adds bubble, channel, paint, every future theme and the PRO badge.
+              </div>
+            )}
+            {proStatus.isPro ? (
+              <div style={{ marginBottom: 18 }}>
+                <div style={{ fontSize: 15, fontWeight: 700, color: INK }}>you're Pro ✓</div>
+                {proStatus.proExpiresAt && <div style={{ fontSize: 12.5, color: MUTE, marginTop: 4 }}>renews or ends {new Date(proStatus.proExpiresAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</div>}
+                {IS_NATIVE_APP && <a href="https://apps.apple.com/account/subscriptions" target="_blank" rel="noopener noreferrer" style={{ display: "inline-block", marginTop: 10, fontSize: 13, color: BLUE }}>manage subscription</a>}
+              </div>
+            ) : purchasesAvailable() ? (
+              <div style={{ marginBottom: 14 }}>
+                <button className="sb-btn sb-btn-solid" disabled={!proPkg || !!proBusy} onClick={subscribePro} style={{ width: "100%", padding: "13px 0", fontSize: 15, opacity: !proPkg || proBusy ? 0.6 : 1 }}>
+                  {proBusy === "buy" ? "processing…" : proPkg ? `subscribe · ${proPkg.product.priceString} / month` : "loading…"}
+                </button>
+                <button onClick={restoreProPurchases} disabled={!!proBusy} style={{ display: "block", margin: "12px auto 0", background: "none", border: "none", color: BLUE, fontSize: 13, cursor: "pointer" }}>
+                  {proBusy === "restore" ? "restoring…" : "restore purchases"}
+                </button>
+              </div>
+            ) : (
+              <div style={{ fontSize: 13.5, color: INK, border: `1px solid ${LINE}`, padding: "12px 14px", marginBottom: 18, lineHeight: 1.5 }}>
+                Noteblock Pro is available in the <b>Noteblock iPhone app</b>. Subscribe there and it works here too.
+              </div>
+            )}
+            <div style={{ fontSize: 11.5, color: MUTE, lineHeight: 1.55 }}>
+              Noteblock Pro is a monthly auto-renewing subscription{proPkg ? ` (${proPkg.product.priceString}/month)` : ""}. Payment is charged to your Apple ID when you confirm. It renews automatically unless cancelled at least 24 hours before the end of the current period. Manage or cancel anytime in your iPhone's Settings → your name → Subscriptions.
+              <div style={{ marginTop: 8, display: "flex", gap: 14, flexWrap: "wrap" }}>
+                <span onClick={() => setView({ name: "terms", from: view })} style={{ color: BLUE, cursor: "pointer" }}>terms of service</span>
+                <span onClick={() => setView({ name: "terms", tab: "privacy", from: view })} style={{ color: BLUE, cursor: "pointer" }}>privacy policy</span>
+                <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener noreferrer" style={{ color: BLUE }}>terms of use (EULA)</a>
+              </div>
+            </div>
           </div>
         )}
 
@@ -6006,7 +6208,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                   <Avatar username={user.username} size={isMobile ? 88 : 120} />
                   <div className="ui-sans" style={{ textAlign: "left", minWidth: 0 }}>
                     <div className="pf-name" style={user.profileTheme ? { textAlign: "left", ...terminalNameSize(user.profileTheme, user.displayName || user.username, isMobile) } : { fontSize: isMobile ? 24 : 30, fontWeight: 700, lineHeight: 1.15, letterSpacing: "-0.01em", textAlign: "left" }}>{user.displayName || user.username}{user.profileTheme === "terminal" && <span className="pf-cursor" style={{ marginLeft: 6 }}></span>}</div>
-                    <div className="pf-handle" style={user.profileTheme ? { textAlign: "left", marginTop: 3 } : { fontSize: isMobile ? 14 : 16, color: MUTE, marginTop: 3, textAlign: "left" }}>@{(user.username || "").toLowerCase()}</div>
+                    <div className="pf-handle" style={user.profileTheme ? { textAlign: "left", marginTop: 3 } : { fontSize: isMobile ? 14 : 16, color: MUTE, marginTop: 3, textAlign: "left" }}>@{(user.username || "").toLowerCase()}<TierBadge isPro={user.isPro} /></div>
                     {user.bio && <div className="pf-tagline" style={user.profileTheme === "web2003" ? { marginTop: 10, maxWidth: 480, textAlign: "left", fontStyle: "italic", fontWeight: 700 } : user.profileTheme ? { marginTop: 10, maxWidth: 480, textAlign: "left" } : { fontSize: isMobile ? 14 : 15, color: MUTE, marginTop: 10, maxWidth: 480, lineHeight: 1.5, textAlign: "left" }}>{user.profileTheme === "web2003" ? `"${user.bio}"` : (!isMobile && user.bio.length > 30 ? user.bio.slice(0, 30) + "…" : user.bio)}</div>}
                     {user.profileTheme === "web2003" && (
                       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
@@ -7308,6 +7510,16 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
         })()}
 
         {/* ---------------- PROFILE ---------------- */}
+        {view.name === "profile" && themePreview && (
+          <div className="ui-sans" style={{ position: "sticky", top: 0, zIndex: 50, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", background: INK, color: "#fff", padding: "10px 14px", fontSize: 13, margin: "0 0 12px" }}>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              previewing <b>{(THEME_ROWS.find((t) => t.key === themePreview.theme) || {}).name || "theme"}</b> · only you can see this
+            </span>
+            {!themeAllowed(themePreview.theme) && <button onClick={openPro} className="ui-sans" style={{ background: "#fff", color: INK, border: "none", fontSize: 12.5, fontWeight: 700, padding: "6px 10px", cursor: "pointer" }}>get Pro</button>}
+            <button onClick={() => setView({ name: "settings", from: { name: "profile" } })} className="ui-sans" style={{ background: "none", color: "#fff", border: "1px solid rgba(255,255,255,.5)", fontSize: 12.5, padding: "5px 10px", cursor: "pointer" }}>done</button>
+          </div>
+        )}
+
         {view.name === "profile" && profile.profileTheme === "mspaint" && (
           <MSPaintProfile
             displayName={profile.displayName}
@@ -7335,7 +7547,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             renderAlbumCover={(alb) => { const u = alb.album && alb.album.coverArtUrl && alb.album.coverArtUrl !== "none" ? alb.album.coverArtUrl.replace("http://", "https://") : null; return u ? <img src={u} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <div style={{ width: "100%", height: "100%", background: "#0a3a8a" }} />; }}
           />
         )}
-        {view.name === "profile" && profile.profileTheme === "bubble" && profile.username === ADMIN_USERNAME && (<>
+        {view.name === "profile" && profile.profileTheme === "bubble" && fancyOwnTheme && (<>
           <BubbleProfile
             displayName={profile.displayName}
             username={profile.username}
@@ -7371,7 +7583,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             renderAlbumCover={(alb) => { const u = alb.album && alb.album.coverArtUrl && alb.album.coverArtUrl !== "none" ? alb.album.coverArtUrl.replace("http://", "https://") : null; return u ? <img src={u} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <div style={{ width: "100%", height: "100%" }} />; }}
           />
         </>)}
-        {view.name === "profile" && profile.profileTheme === "channel" && profile.username === ADMIN_USERNAME && (
+        {view.name === "profile" && profile.profileTheme === "channel" && fancyOwnTheme && (
           <ChannelProfile
             displayName={profile.displayName}
             username={profile.username}
@@ -7414,7 +7626,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             onBack={() => setView(view.from || { name: "profile" })}
           />
         )}
-        {view.name === "profile" && profile.profileTheme !== "mspaint" && !((profile.profileTheme === "bubble" || profile.profileTheme === "channel") && profile.username === ADMIN_USERNAME) && (
+        {view.name === "profile" && profile.profileTheme !== "mspaint" && !((profile.profileTheme === "bubble" || profile.profileTheme === "channel") && fancyOwnTheme) && (
           <div className="pf" data-theme={profile.profileTheme || ""} style={{ "--pf-navy": BLUE }}>
             {profile.profileTheme === "geocities" && (
               <div style={{ textAlign: "center", marginBottom: 18, fontFamily: "'Times New Roman', serif", fontWeight: 700, fontSize: 16, color: BLUE, cursor: "pointer", textDecoration: "underline" }} onClick={() => setView({ name: "guestbook", username: profile.username, displayName: profile.displayName, isOwn: true, from: view })}>✎ Sign My Guestbook! ✎</div>
@@ -7439,7 +7651,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 )}
                 <div className="ui-sans" style={{ textAlign: "left", minWidth: 0, display: "flex", flexDirection: "column", gap: profile.profileTheme ? 0 : 6, lineHeight: profile.profileTheme ? 1.1 : "inherit" }}>
                   <div className="pf-name" style={profile.profileTheme ? { textAlign: "left", ...terminalNameSize(profile.profileTheme, profile.displayName, isMobile) } : { fontSize: isMobile ? 24 : 30, fontWeight: 400, lineHeight: 1.15, letterSpacing: "-0.01em", textAlign: "left" }}>{profile.displayName}{profile.profileTheme === "terminal" && <span className="pf-cursor" style={{ marginLeft: 6 }}></span>}</div>
-                  <div className="pf-handle" style={profile.profileTheme ? { textAlign: "left" } : { fontSize: isMobile ? 14 : 16, color: MUTE, textAlign: "left" }}>@{(profile.username || "").toLowerCase()}</div>
+                  <div className="pf-handle" style={profile.profileTheme ? { textAlign: "left" } : { fontSize: isMobile ? 14 : 16, color: MUTE, textAlign: "left" }}>@{(profile.username || "").toLowerCase()}<TierBadge isPro={proStatus.isPro} /></div>
                   {profile.bio && <div className="pf-tagline" style={profile.profileTheme === "web2003" ? { maxWidth: 480, textAlign: "left", fontStyle: "italic", fontWeight: 700 } : profile.profileTheme ? { maxWidth: 480, textAlign: "left" } : { fontSize: isMobile ? 14 : 15, color: MUTE, maxWidth: 480, lineHeight: 1.5, textAlign: "left" }}>{profile.profileTheme === "web2003" ? `"${profile.bio}"` : (!isMobile && profile.bio.length > 30 ? profile.bio.slice(0, 30) + "…" : profile.bio)}</div>}
                 </div>
               </div>
@@ -10362,6 +10574,12 @@ function aeroFromAccent(hex) {
 
 // Profile theme rows for the settings theme list. `key` is the stored
 // profileTheme value ("" = default; netscape is stored as "geocities").
+// noteblock Pro tiers — must match lib/entitlements.js on the server.
+// free: these themes + preset accents. beta (accounts from before Pro): also
+// terminal + netscape + custom colours. pro: everything.
+const FREE_THEME_KEYS = ["", "web2003"];
+const BETA_THEME_KEYS = ["", "web2003", "terminal", "geocities"];
+
 const THEME_ROWS = [
   { key: "",          name: "default",  sub: "it's just classic",               strip: ["#FFFFFF", "#000000", "#1F388A", "#F5F5F5"] },
   { key: "web2003",   name: "web2003",  sub: "the coolest early 2000s webpage",  strip: ["#1B2F55", "#9DB0D4", "#DEE5F2", "#E5E5E5"] },
@@ -10369,6 +10587,7 @@ const THEME_ROWS = [
   { key: "geocities", name: "netscape", sub: "the coolest 90s website ever",     strip: ["#C0C0C0", "#000080", "#D4D0C8", "#808080"] },
   { key: "bubble",    name: "bubble",   sub: "the webpage of the future",        strip: ["#8CC6EA", "#3A93D6", "#FFFFFF", "#7CC43A"], adminOnly: true },
   { key: "channel",   name: "channel",  sub: "your 2007 profile page",           strip: ["#9FB3C8", "#C9D6E8", "#FFB400", "#1F388A"], adminOnly: true },
+  { key: "mspaint",   name: "paint",    sub: "draw your own page",               strip: ["#C0C0C0", "#000080", "#FFFFFF", "#FF0000"], adminOnly: true },
 ];
 // ---- Profile badges (Aero theme) --------------------------------------------
 // Category gradients for earned badges; locked badges use the gray gradient.

@@ -7,21 +7,32 @@ const PAL = ["#000000","#808080","#800000","#808000","#008000","#008080","#00008
 const STAR = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 16 16"><path d="M8 1l1.9 4.3 4.7.4-3.6 3.1 1.1 4.6L8 11.1 3.9 13.5l1.1-4.6L1.4 5.7l4.7-.4z" fill="#ffe14d" stroke="#000" stroke-width="1" stroke-linejoin="round"/></svg>');
 const HEART = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="18" viewBox="0 0 18 16"><path d="M9 15C9 15 1.5 10 1.5 5.2 1.5 2.8 3.3 1.5 5 1.5 6.8 1.5 8.3 3 9 4.2 9.7 3 11.2 1.5 13 1.5c1.7 0 3.5 1.3 3.5 3.7C16.5 10 9 15 9 15z" fill="#ff2d6a" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/></svg>');
 
+// Hand-drawn square for the profile picture frame, traced from a real MS
+// Paint doodle (0..100 box, stroke centre). Stretched to the avatar's size.
+const HAND_SQUARE = "M5.2 3.3 L7.5 3.3 L9.7 3.3 L12.0 3.3 L14.3 3.3 L16.5 2.5 L18.8 1.8 L21.0 1.1 L23.3 0.8 L25.6 0.6 L27.8 0.4 L30.1 0.1 L32.4 -0.1 L34.6 -0.1 L36.9 -0.1 L39.1 -0.1 L41.4 -0.1 L43.7 0.1 L45.9 0.4 L48.2 0.4 L50.5 0.4 L52.7 0.4 L55.0 0.4 L57.2 0.4 L59.5 0.6 L61.8 0.8 L64.0 0.8 L66.3 1.3 L68.6 1.3 L70.8 1.3 L73.1 1.3 L75.3 1.8 L77.6 1.8 L79.9 1.8 L82.1 1.8 L84.4 2.1 L86.7 2.3 L88.9 2.3 L91.2 2.3 L93.4 2.3 L97.9 5.1 L98.1 7.5 L98.3 9.9 L98.3 12.3 L98.3 14.7 L98.3 17.1 L98.3 19.6 L98.3 22.0 L98.3 24.4 L98.3 26.8 L98.5 29.2 L99.2 31.6 L99.4 34.1 L100.1 36.5 L100.1 38.9 L100.1 41.3 L100.1 43.7 L100.1 46.1 L100.1 48.6 L100.1 51.0 L100.1 53.4 L100.1 55.8 L100.1 58.2 L100.1 60.6 L100.1 63.0 L100.1 65.5 L100.1 67.9 L99.7 70.3 L99.4 72.7 L99.2 75.1 L99.2 77.5 L99.2 80.0 L99.2 82.4 L99.2 84.8 L99.2 87.2 L98.8 89.6 L98.1 92.0 L97.4 94.4 L93.4 96.3 L91.2 96.3 L88.9 96.3 L86.7 96.3 L84.4 96.3 L82.1 96.3 L79.9 96.3 L77.6 96.3 L75.3 96.3 L73.1 96.3 L70.8 96.3 L68.6 96.7 L66.3 96.7 L64.0 96.7 L61.8 96.7 L59.5 97.0 L57.2 97.2 L55.0 97.5 L52.7 97.7 L50.5 98.2 L48.2 98.4 L45.9 98.9 L43.7 99.2 L41.4 99.6 L39.1 99.6 L36.9 99.9 L34.6 100.1 L32.4 100.1 L30.1 100.1 L27.8 100.1 L25.6 100.1 L23.3 100.1 L21.0 100.1 L18.8 99.6 L16.5 99.6 L14.3 99.6 L12.0 99.6 L9.7 99.6 L7.5 99.2 L5.2 98.4 L1.9 94.4 L2.4 92.0 L2.6 89.6 L2.6 87.2 L2.6 84.8 L2.6 82.4 L2.6 80.0 L2.6 77.5 L2.6 75.1 L2.6 72.7 L2.6 70.3 L2.6 67.9 L2.6 65.5 L2.6 63.0 L2.6 60.6 L2.6 58.2 L2.6 55.8 L2.6 53.4 L2.6 51.0 L2.6 48.6 L2.6 46.1 L2.6 43.7 L2.6 41.3 L2.6 38.9 L2.6 36.5 L2.6 34.1 L2.6 31.6 L2.6 29.2 L1.9 26.8 L1.7 24.4 L1.7 22.0 L1.7 19.6 L1.7 17.1 L1.2 14.7 L0.6 12.3 L0.1 9.9 L0.1 7.5 L0.6 5.1 Z";
+
+// The same outline in 0..1 units (matching the frame's -3..103 viewBox), used
+// to clip the profile picture so it fills right up to the hand-drawn line.
+const HAND_SQUARE_UNIT = HAND_SQUARE.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g,
+  (_, x, y) => `${((+x + 3) / 106).toFixed(4)} ${((+y + 3) / 106).toFixed(4)}`);
+
 // bevel helpers
 const raised = { border: "2px solid", borderColor: "#ffffff #404040 #404040 #ffffff", background: "#c0c0c0" };
 const sunken = { border: "2px solid", borderColor: "#404040 #ffffff #ffffff #404040", background: "#fff" };
 
 // ---- tool SVG icons ----
+// pencil, spray, text and fill are pixel-art Paint icons (public domain set),
+// rebuilt from the originals with their checkerboard/button backgrounds removed.
 const ICONS = {
-  pencil: <svg width="22" height="22" viewBox="0 0 22 22" shapeRendering="crispEdges"><path d="M3 19l1.5-4.5L14 5l3 3-9.5 9.5L3 19z" fill="#ffd94a" stroke="#000" strokeWidth="1"/><path d="M14 5l3 3 1.5-1.5-3-3L14 5z" fill="#c0c0c0" stroke="#000"/><path d="M3 19l1.5-.5-1-1L3 19z" fill="#000"/></svg>,
-  spray: <svg width="22" height="22" viewBox="0 0 22 22" shapeRendering="crispEdges"><rect x="7" y="9" width="8" height="9" fill="#b0b0b0" stroke="#000"/><rect x="8" y="6" width="4" height="3" fill="#808080" stroke="#000"/><path d="M12 7h3v-2" stroke="#000" fill="none"/><circle cx="17" cy="4" r="1" fill="#000"/><circle cx="19" cy="6" r="1" fill="#000"/><circle cx="18" cy="2" r="1" fill="#000"/></svg>,
-  text: <svg width="22" height="22" viewBox="0 0 22 22" shapeRendering="crispEdges"><path d="M6 17L10 5h2l4 12h-2.2l-1-3H9.2l-1 3H6z" fill="#000"/><path d="M9.7 12h2.6L11 8.2 9.7 12z" fill="#fff"/></svg>,
-  fill: <svg width="22" height="22" viewBox="0 0 22 22" shapeRendering="crispEdges"><path d="M9 3l7 7-6 6-7-7 6-6z" fill="#c0c0c0" stroke="#000"/><path d="M4 16l6 0-6-6-1 3 1 3z" fill="#3a6ea5" stroke="#000"/><path d="M17 12c2 2 2 4 1 5s-3 0-2-2 1-3 1-3z" fill="#c00060" stroke="#000"/></svg>,
-  eyedrop: <svg width="22" height="22" viewBox="0 0 22 22" shapeRendering="crispEdges"><path d="M14 3l4 4-2 2-4-4 2-2z" fill="#c0c0c0" stroke="#000"/><path d="M12 5l4 4-8 8-3 1 1-3 6-6z" fill="#ffd94a" stroke="#000"/></svg>,
-  bomb: <svg width="22" height="22" viewBox="0 0 22 22" shapeRendering="crispEdges"><circle cx="10" cy="14" r="6" fill="#111" stroke="#000"/><circle cx="8" cy="12" r="1.6" fill="#fff" opacity=".7"/><path d="M14 8l2-2" stroke="#000" strokeWidth="2" fill="none"/><path d="M16 6l1.5-1.5" stroke="#c00060" strokeWidth="2" fill="none"/><circle cx="18.5" cy="3.5" r="1.6" fill="#ff9a00" stroke="#c00060"/></svg>,
-  lockClosed: <svg width="22" height="22" viewBox="0 0 22 22" shapeRendering="crispEdges"><rect x="5" y="10" width="12" height="9" fill="#ffd94a" stroke="#000"/><path d="M7 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="#000" strokeWidth="2"/><rect x="10" y="13" width="2" height="3" fill="#000"/></svg>,
-  lockOpen: <svg width="22" height="22" viewBox="0 0 22 22" shapeRendering="crispEdges"><rect x="5" y="10" width="12" height="9" fill="#b7e0a0" stroke="#000"/><path d="M7 10V7a4 4 0 0 1 8 0" fill="none" stroke="#000" strokeWidth="2"/><rect x="10" y="13" width="2" height="3" fill="#000"/></svg>,
-  save: <svg width="22" height="22" viewBox="0 0 22 22" shapeRendering="crispEdges"><rect x="3" y="3" width="16" height="16" fill="#0a3a8a" stroke="#000"/><rect x="6" y="3" width="7" height="6" fill="#fff" stroke="#000"/><rect x="10" y="4" width="2" height="4" fill="#0a3a8a"/><rect x="6" y="12" width="10" height="6" fill="#c0c0c0" stroke="#000"/></svg>,
+  pencil: <svg width="32" height="32" viewBox="3 3 16 16" shapeRendering="crispEdges"><path d="M11 3h3v1h-3zM10 4h1v1h-1zM14 4h1v1h-1zM10 5h1v1h-1zM14 5h1v1h-1zM9 6h2v1h-2zM13 6h1v1h-1zM9 7h1v1h-1zM11 7h3v1h-3zM8 8h1v1h-1zM12 8h1v1h-1zM8 9h1v1h-1zM11 9h2v1h-2zM7 10h1v1h-1zM11 10h1v1h-1zM7 11h1v1h-1zM10 11h2v1h-2zM6 12h1v1h-1zM10 12h1v1h-1zM6 13h2v1h-2zM9 13h2v1h-2zM6 14h4v1h-4zM6 15h3v1h-3zM6 16h2v1h-2zM6 17h1v1h-1z" fill="#000000"/><path d="M11 4h3v1h-3zM11 5h1v1h-1zM11 6h1v1h-1z" fill="#bc312a"/><path d="M12 5h2v1h-2zM12 6h1v1h-1zM10 8h1v1h-1zM9 9h1v1h-1zM8 10h1v1h-1zM9 11h1v1h-1zM8 12h1v1h-1z" fill="#ffffff"/><path d="M10 7h1v1h-1zM9 8h1v1h-1zM10 9h1v1h-1zM9 10h1v1h-1zM8 11h1v1h-1zM7 12h1v1h-1zM8 13h1v1h-1z" fill="#fdfd54"/><path d="M11 8h1v1h-1zM10 10h1v1h-1zM9 12h1v1h-1z" fill="#c1c0c0"/></svg>,
+  spray: <svg width="32" height="32" viewBox="3 3 16 16" shapeRendering="crispEdges"><path d="M5 4h1v1h-1zM7 4h1v1h-1zM10 4h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM8 5h3v1h-3zM3 6h1v1h-1zM5 6h1v1h-1zM7 6h1v1h-1zM4 7h1v1h-1zM6 7h1v1h-1zM14 7h2v1h-2zM3 8h1v1h-1zM5 8h1v1h-1zM13 8h3v1h-3zM4 9h1v1h-1zM6 9h1v1h-1zM12 9h1v1h-1zM14 9h3v1h-3zM3 10h1v1h-1zM5 10h1v1h-1zM13 10h1v1h-1zM15 10h3v1h-3zM4 11h1v1h-1zM14 11h1v1h-1zM16 11h2v1h-2zM3 12h1v1h-1zM5 12h1v1h-1zM15 12h1v1h-1zM4 13h1v1h-1zM3 14h1v1h-1zM4 15h1v1h-1zM3 16h1v1h-1z" fill="#1301d0"/><path d="M11 5h3v1h-3zM9 6h2v1h-2zM13 6h2v1h-2zM9 7h1v1h-1zM12 7h2v1h-2zM9 8h1v1h-1zM11 8h2v1h-2zM16 8h1v1h-1zM9 9h3v1h-3zM13 9h1v1h-1zM17 9h1v1h-1zM10 10h3v1h-3zM14 10h1v1h-1zM18 10h1v1h-1zM11 11h3v1h-3zM15 11h1v1h-1zM18 11h1v1h-1zM12 12h3v1h-3zM16 12h2v1h-2zM13 13h4v1h-4zM14 14h2v1h-2z" fill="#000000"/><path d="M11 6h2v1h-2zM10 7h2v1h-2zM10 8h1v1h-1z" fill="#ffffff"/></svg>,
+  text: <svg width="32" height="32" viewBox="3 3 16 16" shapeRendering="crispEdges"><path d="M10 5h1v1h-1zM9 6h3v1h-3zM9 7h3v1h-3zM9 8h4v1h-4zM8 9h1v1h-1zM10 9h3v1h-3zM8 10h1v1h-1zM10 10h4v1h-4zM7 11h1v1h-1zM11 11h3v1h-3zM7 12h1v1h-1zM11 12h4v1h-4zM7 13h8v1h-8zM6 14h1v1h-1zM12 14h4v1h-4zM6 15h1v1h-1zM13 15h3v1h-3zM4 16h4v1h-4zM11 16h7v1h-7z" fill="#000000"/></svg>,
+  fill: <svg width="32" height="32" viewBox="3 3 16 16" shapeRendering="crispEdges"><path d="M11 4h2v1h-2zM10 5h1v1h-1zM12 5h1v1h-1zM5 6h3v1h-3zM9 6h1v1h-1zM13 6h2v1h-2zM4 7h3v1h-3zM8 7h1v1h-1zM12 7h1v1h-1zM15 7h1v1h-1zM3 8h3v1h-3zM7 8h1v1h-1zM14 8h3v1h-3zM3 9h2v1h-2zM6 9h1v1h-1zM13 9h5v1h-5zM3 10h2v1h-2zM6 10h2v1h-2zM9 10h1v1h-1zM12 10h5v1h-5zM18 10h1v1h-1zM3 11h3v1h-3zM8 11h1v1h-1zM11 11h5v1h-5zM18 11h1v1h-1zM3 12h3v1h-3zM8 12h1v1h-1zM10 12h5v1h-5zM17 12h1v1h-1zM3 13h3v1h-3zM9 13h5v1h-5zM16 13h1v1h-1zM3 14h3v1h-3zM10 14h3v1h-3zM15 14h1v1h-1zM4 15h2v1h-2zM11 15h1v1h-1zM14 15h1v1h-1zM4 16h2v1h-2zM12 16h2v1h-2zM5 17h1v1h-1z" fill="#000000"/><path d="M11 5h1v1h-1zM10 6h3v1h-3zM9 7h3v1h-3zM13 7h2v1h-2z" fill="#ffffff"/><path d="M7 7h1v1h-1zM6 8h1v1h-1zM5 9h1v1h-1zM5 10h1v1h-1z" fill="#bfbfbf"/><path d="M8 8h6v1h-6zM7 9h6v1h-6zM8 10h1v1h-1zM10 10h2v1h-2zM17 10h1v1h-1zM9 11h2v1h-2zM16 11h2v1h-2zM9 12h1v1h-1zM15 12h2v1h-2zM14 13h2v1h-2zM13 14h2v1h-2zM12 15h2v1h-2z" fill="#57bebc"/></svg>,
+  bomb: <svg width="32" height="32" viewBox="0 0 16 16" shapeRendering="crispEdges"><path d="M11 0h1v1h-1zM15 1h1v1h-1zM11 2h1v1h-1z" fill="#ff0000"/><path d="M13 0h1v1h-1zM12 1h1v1h-1zM13 2h1v1h-1z" fill="#ffff00"/><path d="M13 1h1v1h-1z" fill="#ff8000"/><path d="M10 2h1v1h-1zM9 3h1v1h-1zM5 6h6v1h-6zM3 7h10v1h-10zM2 8h2v1h-2zM6 8h8v1h-8zM2 9h1v1h-1zM5 9h9v1h-9zM1 10h2v1h-2zM4 10h11v1h-11zM1 11h14v1h-14zM1 12h14v1h-14zM2 13h12v1h-12zM2 14h12v1h-12zM4 15h8v1h-8z" fill="#000000"/><path d="M6 4h1v1h-1z" fill="#c0c0c0"/><path d="M7 4h3v1h-3zM6 5h4v1h-4z" fill="#808080"/><path d="M4 8h2v1h-2zM3 9h2v1h-2zM3 10h1v1h-1z" fill="#ffffff"/></svg>,
+  lockClosed: <svg width="32" height="32" viewBox="0 0 16 16" shapeRendering="crispEdges"><path d="M5 1h6v1h-6zM4 2h1v1h-1zM11 2h1v1h-1zM3 3h1v1h-1zM6 3h4v1h-4zM12 3h1v1h-1zM3 4h1v1h-1zM5 4h1v1h-1zM10 4h1v1h-1zM12 4h1v1h-1zM3 5h1v1h-1zM5 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM3 6h1v1h-1zM5 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM1 7h14v1h-14zM1 8h1v1h-1zM14 8h1v1h-1zM1 9h1v1h-1zM14 9h1v1h-1zM1 10h1v1h-1zM7 10h2v1h-2zM14 10h1v1h-1zM1 11h1v1h-1zM7 11h2v1h-2zM14 11h1v1h-1zM1 12h1v1h-1zM8 12h1v1h-1zM14 12h1v1h-1zM1 13h1v1h-1zM14 13h1v1h-1zM1 14h1v1h-1zM14 14h1v1h-1zM1 15h14v1h-14z" fill="#000000"/><path d="M5 2h6v1h-6zM4 3h2v1h-2zM10 3h2v1h-2zM4 4h1v1h-1zM11 4h1v1h-1zM4 5h1v1h-1zM11 5h1v1h-1zM4 6h1v1h-1zM11 6h1v1h-1z" fill="#a0a0a0"/><path d="M2 8h12v1h-12zM2 9h1v1h-1zM5 9h8v1h-8zM2 10h1v1h-1zM4 10h3v1h-3zM9 10h4v1h-4zM2 11h5v1h-5zM9 11h4v1h-4zM2 12h6v1h-6zM9 12h4v1h-4zM2 13h11v1h-11z" fill="#ffcc00"/><path d="M3 9h2v1h-2zM3 10h1v1h-1z" fill="#ffffff"/><path d="M13 9h1v1h-1zM13 10h1v1h-1zM13 11h1v1h-1zM13 12h1v1h-1zM13 13h1v1h-1zM2 14h12v1h-12z" fill="#c08000"/></svg>,
+  lockOpen: <svg width="32" height="32" viewBox="0 0 16 16" shapeRendering="crispEdges"><path d="M5 0h6v1h-6zM4 1h1v1h-1zM11 1h1v1h-1zM3 2h1v1h-1zM6 2h4v1h-4zM12 2h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1zM10 3h1v1h-1zM12 3h1v1h-1zM3 4h1v1h-1zM5 4h1v1h-1zM10 4h1v1h-1zM12 4h1v1h-1zM3 5h3v1h-3zM10 5h1v1h-1zM12 5h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM1 7h14v1h-14zM1 8h1v1h-1zM14 8h1v1h-1zM1 9h1v1h-1zM14 9h1v1h-1zM1 10h1v1h-1zM7 10h2v1h-2zM14 10h1v1h-1zM1 11h1v1h-1zM7 11h2v1h-2zM14 11h1v1h-1zM1 12h1v1h-1zM8 12h1v1h-1zM14 12h1v1h-1zM1 13h1v1h-1zM14 13h1v1h-1zM1 14h1v1h-1zM14 14h1v1h-1zM1 15h14v1h-14z" fill="#000000"/><path d="M5 1h6v1h-6zM4 2h2v1h-2zM10 2h2v1h-2zM4 3h1v1h-1zM11 3h1v1h-1zM4 4h1v1h-1zM11 4h1v1h-1zM11 5h1v1h-1zM11 6h1v1h-1z" fill="#a0a0a0"/><path d="M2 8h12v1h-12zM2 9h1v1h-1zM5 9h8v1h-8zM2 10h1v1h-1zM4 10h3v1h-3zM9 10h4v1h-4zM2 11h5v1h-5zM9 11h4v1h-4zM2 12h6v1h-6zM9 12h4v1h-4zM2 13h11v1h-11z" fill="#ffcc00"/><path d="M3 9h2v1h-2zM3 10h1v1h-1z" fill="#ffffff"/><path d="M13 9h1v1h-1zM13 10h1v1h-1zM13 11h1v1h-1zM13 12h1v1h-1zM13 13h1v1h-1zM2 14h12v1h-12z" fill="#c08000"/></svg>,
+  gear: <svg width="32" height="32" viewBox="0 0 16 16" shapeRendering="crispEdges"><path d="M6 1h4v1h-4zM6 2h1v1h-1zM9 2h1v1h-1zM2 3h2v1h-2zM5 3h1v1h-1zM10 3h1v1h-1zM12 3h2v1h-2zM2 4h1v1h-1zM4 4h2v1h-2zM10 4h2v1h-2zM13 4h1v1h-1zM3 5h1v1h-1zM12 5h1v1h-1zM1 6h3v1h-3zM7 6h2v1h-2zM12 6h3v1h-3zM1 7h1v1h-1zM6 7h1v1h-1zM9 7h1v1h-1zM14 7h1v1h-1zM1 8h1v1h-1zM6 8h1v1h-1zM9 8h1v1h-1zM14 8h1v1h-1zM1 9h3v1h-3zM7 9h2v1h-2zM12 9h3v1h-3zM3 10h1v1h-1zM12 10h1v1h-1zM2 11h1v1h-1zM4 11h2v1h-2zM10 11h2v1h-2zM13 11h1v1h-1zM2 12h2v1h-2zM5 12h1v1h-1zM10 12h1v1h-1zM12 12h2v1h-2zM6 13h1v1h-1zM9 13h1v1h-1zM6 14h4v1h-4z" fill="#000000"/><path d="M7 2h2v1h-2zM6 3h4v1h-4zM3 4h1v1h-1zM6 4h4v1h-4zM12 4h1v1h-1zM4 5h8v1h-8zM4 6h3v1h-3zM9 6h3v1h-3zM2 7h4v1h-4zM10 7h4v1h-4zM2 8h4v1h-4zM10 8h4v1h-4zM4 9h3v1h-3zM9 9h3v1h-3zM4 10h8v1h-8zM3 11h1v1h-1zM6 11h4v1h-4zM12 11h1v1h-1zM6 12h4v1h-4zM7 13h2v1h-2z" fill="#808080"/></svg>,
+  save: <svg width="32" height="32" viewBox="0 0 16 16" shapeRendering="crispEdges"><path d="M1 1h12v1h-12zM1 2h1v1h-1zM13 2h1v1h-1zM1 3h1v1h-1zM9 3h2v1h-2zM14 3h1v1h-1zM1 4h1v1h-1zM9 4h2v1h-2zM14 4h1v1h-1zM1 5h1v1h-1zM14 5h1v1h-1zM1 6h1v1h-1zM14 6h1v1h-1zM1 7h1v1h-1zM14 7h1v1h-1zM1 8h1v1h-1zM14 8h1v1h-1zM1 9h1v1h-1zM14 9h1v1h-1zM1 10h1v1h-1zM14 10h1v1h-1zM1 11h1v1h-1zM14 11h1v1h-1zM1 12h1v1h-1zM14 12h1v1h-1zM1 13h1v1h-1zM14 13h1v1h-1zM1 14h14v1h-14z" fill="#000000"/><path d="M2 2h2v1h-2zM12 2h1v1h-1zM2 3h2v1h-2zM12 3h2v1h-2zM2 4h2v1h-2zM12 4h2v1h-2zM2 5h2v1h-2zM12 5h2v1h-2zM2 6h12v1h-12zM2 7h12v1h-12zM2 8h1v1h-1zM13 8h1v1h-1zM2 9h1v1h-1zM13 9h1v1h-1zM2 10h1v1h-1zM13 10h1v1h-1zM2 11h1v1h-1zM13 11h1v1h-1zM2 12h1v1h-1zM13 12h1v1h-1zM2 13h1v1h-1zM13 13h1v1h-1z" fill="#000080"/><path d="M4 2h8v1h-8zM4 3h5v1h-5zM11 3h1v1h-1zM4 4h5v1h-5zM11 4h1v1h-1zM4 5h8v1h-8z" fill="#c0c0c0"/><path d="M3 8h10v1h-10zM3 9h1v1h-1zM12 9h1v1h-1zM3 10h10v1h-10zM3 11h1v1h-1zM12 11h1v1h-1zM3 12h10v1h-10zM3 13h10v1h-10z" fill="#ffffff"/><path d="M4 9h8v1h-8zM4 11h8v1h-8z" fill="#a0a0a0"/></svg>,
 };
 
 export default function MSPaintProfile({
@@ -33,13 +44,13 @@ export default function MSPaintProfile({
 }) {
   const nameColor = accentColor || "#d6006e";
   const [tool, setTool] = useState("pencil");
-  const [color, setColor] = useState("#000000");
+  const [palOpen, setPalOpen] = useState(false); // the colour popup from the toolbar
+  const [color, setColor] = useState("#ff0000"); // red: easy to spot
   const [locked, setLocked] = useState(true);
   const [confirmBomb, setConfirmBomb] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const canvasRef = useRef(null);
-  const flashRef = useRef(null);
   const ctxRef = useRef(null);
   const drawingRef = useRef(false);
   const lastRef = useRef(null);
@@ -112,8 +123,6 @@ export default function MSPaintProfile({
       if (t2 === "fill") { flood(Math.round(p.x), Math.round(p.y), colorRef.current); setDirty(true); return; }
       if (t2 === "text") { const s = window.prompt("Text:"); if (s) { ctx.fillStyle = colorRef.current;
         ctx.font = '28px "MSPain","Trebuchet MS",sans-serif'; ctx.textBaseline = "top"; ctx.fillText(s, p.x, p.y); setDirty(true); } return; }
-      if (t2 === "eyedrop") { const d = ctx.getImageData(Math.round(p.x), Math.round(p.y), 1, 1).data;
-        if (d[3]) setColor("#" + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, "0")).join("")); return; }
       drawingRef.current = true; lastRef.current = p; c.setPointerCapture(e.pointerId); setDirty(true);
       if (t2 === "spray") spray(p.x, p.y);
       else { ctx.strokeStyle = colorRef.current; ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -136,16 +145,38 @@ export default function MSPaintProfile({
       c.removeEventListener("pointerup", stop); c.removeEventListener("pointercancel", stop); };
   }, [initialDrawing]);
 
+  // Bomb: the drawing dissolves in a 4x4 ordered (Bayer) dither, chunky like
+  // an old Paint dither, instead of an emoji flash. Instant with reduced motion.
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   const doBomb = () => {
     if (lockedRef.current) { setConfirmBomb(false); return; }
     setConfirmBomb(false);
-    const c = canvasRef.current, ctx = ctxRef.current;
-    if (ctx && c) ctx.clearRect(0, 0, c.width, c.height);
     setDirty(true);
-    const f = flashRef.current;
-    if (f) { f.style.transition = "none"; f.style.opacity = "1"; f.style.transform = "translate(-50%,-50%) scale(.3)";
-      requestAnimationFrame(() => { f.style.transition = "opacity .5s ease-out, transform .5s ease-out";
-        f.style.opacity = "0"; f.style.transform = "translate(-50%,-50%) scale(2.4)"; }); }
+    const c = canvasRef.current, ctx = ctxRef.current;
+    if (!ctx || !c) return;
+    const clearAll = () => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height); ctx.restore(); };
+    const reduce = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) { clearAll(); return; }
+    const S = Math.max(2, Math.round(4 * (window.devicePixelRatio || 1))); // block size in canvas pixels
+    const cols = Math.ceil(c.width / S), rows = Math.ceil(c.height / S);
+    const STEP_MS = 38;
+    let step = 0, last = 0;
+    const tick = (t) => {
+      if (t - last >= STEP_MS) {
+        last = t;
+        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+        for (let by = 0; by < rows; by++) {
+          const row = (by & 3) * 4;
+          for (let bx = 0; bx < cols; bx++) {
+            if (BAYER[row + (bx & 3)] === step) ctx.clearRect(bx * S, by * S, S, S);
+          }
+        }
+        ctx.restore();
+        step++;
+      }
+      if (step < 16) requestAnimationFrame(tick); else clearAll();
+    };
+    requestAnimationFrame(tick);
   };
 
   const handleSave = () => {
@@ -164,10 +195,10 @@ export default function MSPaintProfile({
     background: active ? "#e8e8e8" : "#c0c0c0",
   });
 
-  const toolName = { pencil: "Pencil", spray: "Airbrush", text: "Text", fill: "Fill With Color", eyedrop: "Pick Color" }[tool];
-  const statusMsg = !isOwn ? ("viewing @" + username) : (locked ? "\uD83D\uDD12 Locked \u00b7 unlock to draw on the background" : (toolName + " \u00b7 draw on the background"));
+  const toolName = { pencil: "Pencil", spray: "Airbrush", text: "Text", fill: "Fill With Color" }[tool];
+  const statusMsg = !isOwn ? ("viewing @" + username) : (locked ? "Locked \u00b7 unlock to draw on the background" : (toolName + " \u00b7 draw on the background"));
 
-  const btnSize = isMobile ? 38 : 34;
+  const btnSize = isMobile ? 40 : 38;
 
   // ---- tool button list ----
   const tools = [
@@ -175,11 +206,16 @@ export default function MSPaintProfile({
     { key: "spray", icon: ICONS.spray, title: "Airbrush", onClick: () => setTool("spray"), active: tool === "spray" },
     { key: "text", icon: ICONS.text, title: "Text", onClick: () => setTool("text"), active: tool === "text" },
     { key: "fill", icon: ICONS.fill, title: "Fill With Color", onClick: () => setTool("fill"), active: tool === "fill" },
-    { key: "eyedrop", icon: ICONS.eyedrop, title: "Pick Color", onClick: () => setTool("eyedrop"), active: tool === "eyedrop" },
   ];
 
   const ToolButtons = () => (
     <>
+      <button title="Colors" aria-label="Pick a color" aria-expanded={palOpen} onClick={() => setPalOpen((v) => !v)}
+        style={{ ...toolBtnStyle(palOpen, btnSize), marginBottom: isMobile ? 0 : 4, marginRight: isMobile ? 4 : 0 }}>
+        <span style={{ width: btnSize - 16, height: btnSize - 16, border: "2px solid", borderColor: "#404040 #ffffff #ffffff #404040", background: "#c0c0c0", display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box" }}>
+          <span style={{ width: btnSize - 24, height: btnSize - 24, background: color, border: "1px solid #000", boxSizing: "border-box" }} />
+        </span>
+      </button>
       {tools.map((t) => (
         <button key={t.key} title={t.title} onClick={t.onClick} style={toolBtnStyle(t.active, btnSize)}>{t.icon}</button>
       ))}
@@ -254,7 +290,22 @@ export default function MSPaintProfile({
         )}
 
         {/* body: toolbar + canvas */}
-        <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", background: "#c0c0c0" }}>
+        <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", background: "#c0c0c0", position: "relative" }}>
+          {/* colour popup: opened from the colour square at the top of the toolbar */}
+          {isOwn && palOpen && (
+            <>
+              <div onClick={() => setPalOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 29 }} />
+              <div role="dialog" aria-label="Colors" style={{ position: "absolute", zIndex: 30, ...(isMobile ? { top: btnSize + 10, left: 5 } : { top: 5, left: btnSize + 14 }), ...raised, boxShadow: "3px 3px 0 rgba(0,0,0,.4)", padding: 6 }}>
+                <div style={{ fontSize: 14, color: "#000", marginBottom: 5 }}>Colors</div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 22px)", gap: 3 }}>
+                  {PAL.map((hex) => (
+                    <button key={hex} title={hex} aria-label={hex} onClick={() => { setColor(hex); setPalOpen(false); }}
+                      style={{ width: 22, height: 22, background: hex, boxSizing: "border-box", cursor: "pointer", padding: 0, border: color.toLowerCase() === hex ? "3px solid #ff0080" : "1px solid #808080" }} />
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
           {/* toolbar (owner only — visitors see art read-only) */}
           {isOwn && (
           <div style={{ display: "flex", flexDirection: isMobile ? "row" : "column", gap: isMobile ? 4 : 6, padding: 5, background: "#c0c0c0", overflowX: isMobile ? "auto" : "visible", alignItems: "flex-start" }}>
@@ -266,7 +317,6 @@ export default function MSPaintProfile({
           <div style={{ flex: 1, position: "relative", minWidth: 0 }}>
             <div style={{ position: "relative", background: "#fff", ...sunken, minHeight: 400 }}>
               <canvas ref={canvasRef} style={{ position: "absolute", inset: 0, zIndex: 0, cursor: locked ? "default" : "crosshair", touchAction: "none", width: "100%", height: "100%" }} />
-              <div ref={flashRef} style={{ position: "absolute", top: "38%", left: "50%", transform: "translate(-50%,-50%) scale(.3)", fontSize: 120, opacity: 0, pointerEvents: "none", zIndex: 2 }}>{"\uD83D\uDCA5"}</div>
 
               {/* profile content — pointer-events none, interactive children re-enable */}
               <div style={{ position: "relative", zIndex: 1, pointerEvents: "none", padding: isMobile ? "16px 14px" : "22px 26px" }}>
@@ -274,8 +324,14 @@ export default function MSPaintProfile({
 
                 {/* header */}
                 <div style={{ position: "relative", display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "center" : "flex-start", gap: isMobile ? 10 : 20, textAlign: isMobile ? "center" : "left" }}>
-                  <div style={{ pointerEvents: "auto", width: isMobile ? 120 : 170, height: isMobile ? 120 : 170, ...sunken, padding: 3, flexShrink: 0 }}>
-                    {renderAvatar ? renderAvatar(isMobile ? 114 : 164) : (avatarUrl ? <img src={avatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <div style={{ width: "100%", height: "100%", background: "#0a3a8a" }} />)}
+                  <div style={{ pointerEvents: "auto", position: "relative", width: isMobile ? 120 : 170, height: isMobile ? 120 : 170, flexShrink: 0 }}>
+                    <svg aria-hidden="true" viewBox="-3 -3 106 106" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 1, overflow: "visible" }}>
+                      <defs><clipPath id="nb-hand-square" clipPathUnits="objectBoundingBox"><path d={HAND_SQUARE_UNIT} /></clipPath></defs>
+                      <path d={HAND_SQUARE} fill="none" stroke="#000" strokeWidth="3.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                    </svg>
+                    <div className="nb-paint-avatar" style={{ width: "100%", height: "100%", clipPath: "url(#nb-hand-square)", WebkitClipPath: "url(#nb-hand-square)" }}>
+                    {renderAvatar ? renderAvatar(isMobile ? 120 : 170) : (avatarUrl ? <img src={avatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <div style={{ width: "100%", height: "100%", background: "#0a3a8a" }} />)}
+                    </div>
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: isMobile ? 40 : 52, color: nameColor, lineHeight: 1 }}>{displayName}</div>
@@ -284,9 +340,9 @@ export default function MSPaintProfile({
                   </div>
                   {isOwn && onOpenSettings && (
                     isMobile ? (
-                      <button onClick={onOpenSettings} title="settings" style={{ pointerEvents: "auto", position: "absolute", top: 0, right: 0, width: 34, height: 34, ...raised, cursor: "pointer", fontSize: 18, display: "flex", alignItems: "center", justifyContent: "center" }}>{"\u2699"}</button>
+                      <button onClick={onOpenSettings} title="settings" aria-label="settings" style={{ pointerEvents: "auto", position: "absolute", top: 0, right: 0, width: 38, height: 38, padding: 0, ...raised, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>{ICONS.gear}</button>
                     ) : (
-                      <button onClick={onOpenSettings} style={{ pointerEvents: "auto", ...raised, cursor: "pointer", fontFamily: "inherit", fontSize: 15, padding: "6px 14px", display: "flex", alignItems: "center", gap: 6 }}>{"\u2699"} settings</button>
+                      <button onClick={onOpenSettings} style={{ pointerEvents: "auto", ...raised, cursor: "pointer", fontFamily: "inherit", fontSize: 15, padding: "4px 14px 4px 8px", display: "flex", alignItems: "center", gap: 6 }}><span style={{ display: "inline-flex", width: 24, height: 24 }}>{React.cloneElement(ICONS.gear, { width: 24, height: 24 })}</span> settings</button>
                     )
                   )}
                 </div>
@@ -338,19 +394,6 @@ export default function MSPaintProfile({
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-
-        {/* palette footer */}
-        <div style={{ background: "#c0c0c0", padding: "5px 8px", display: "flex", alignItems: "center", gap: 12, borderTop: "1px solid #ffffff" }}>
-          <div style={{ ...raised, width: 30, height: 30, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-            <div style={{ width: 14, height: 14, background: color, border: "1px solid #000" }} />
-          </div>
-          <div style={{ display: "grid", gridTemplateRows: "repeat(2,16px)", gridAutoFlow: "column", gap: 2, overflowX: "auto" }}>
-            {PAL.map((hex) => (
-              <button key={hex} onClick={() => setColor(hex)} title={hex}
-                style={{ width: 16, height: 16, background: hex, boxSizing: "border-box", cursor: "pointer", padding: 0, border: color.toLowerCase() === hex ? "2px solid #ff0080" : "1px solid #808080" }} />
-            ))}
           </div>
         </div>
 
