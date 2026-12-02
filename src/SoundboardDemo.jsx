@@ -5461,7 +5461,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               {[
                 ["every profile theme", "terminal, netscape, bubble, channel, paint, and new ones as they come"],
                 ["any accent color", "pick any color you want, not just the presets"],
-                ["a PRO badge", "on your profile, so people know you support Noteblock"],
+                ["a pro badge", "on your profile, so people know you support Noteblock"],
               ].map(([t, d], i) => (
                 <div key={t} style={{ display: "flex", gap: 12, padding: "13px 14px", borderTop: i ? `1px solid ${LINE}` : "none" }}>
                   <Check size={18} color={BLUE} strokeWidth={2.4} style={{ flexShrink: 0, marginTop: 1 }} />
@@ -5474,12 +5474,12 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             </div>
             {proStatus.isBeta && !proStatus.isPro && (
               <div style={{ fontSize: 13, color: INK, background: "#f5f7fb", border: `1px solid ${LINE}`, padding: "10px 12px", marginBottom: 18, lineHeight: 1.5 }}>
-                <b>you're a beta member.</b> terminal, netscape and custom colors stay free for you. Pro adds bubble, channel, paint, every future theme and the PRO badge.
+                <b>you're a beta member.</b> terminal, netscape and custom colors stay free for you. Pro adds bubble, channel, paint, every future theme and the pro badge.
               </div>
             )}
             {proStatus.isPro ? (
               <div style={{ marginBottom: 18 }}>
-                <div style={{ fontSize: 15, fontWeight: 700, color: INK }}>you're Pro ✓</div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: INK, display: "flex", alignItems: "center", gap: 7 }}>you're <ProTag outline /> ✓</div>
                 {proStatus.proExpiresAt && <div style={{ fontSize: 12.5, color: MUTE, marginTop: 4 }}>renews or ends {new Date(proStatus.proExpiresAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</div>}
                 {IS_NATIVE_APP && <a href="https://apps.apple.com/account/subscriptions" target="_blank" rel="noopener noreferrer" style={{ display: "inline-block", marginTop: 10, fontSize: 13, color: BLUE }}>manage subscription</a>}
               </div>
