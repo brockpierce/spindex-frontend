@@ -1613,8 +1613,9 @@ export default function SoundboardDemo() {
     }
     // Animated GIFs are a Noteblock Pro perk. The cropper redraws the image
     // (which freezes a GIF), so Pro GIFs skip it and upload as-is, size-capped.
-    // Before Pro launches, non-admins keep the old behaviour (a still image).
-    if (file.type === "image/gif" && (proGating || isAdminUser)) {
+    // Before Pro launches, non-Pro accounts keep the old behaviour (a still image);
+    // anyone with active Pro (incl. comped accounts) gets GIFs either way.
+    if (file.type === "image/gif" && (proGating || isAdminUser || proStatus.isPro)) {
       if (!(isAdminUser || proStatus.isPro)) { flash("GIF profile pictures are part of Noteblock Pro"); openPro(); return; }
       if (file.size > 512 * 1024) { flash("GIFs need to be under 512 KB. Try a smaller one"); return; }
       const reader = new FileReader();
