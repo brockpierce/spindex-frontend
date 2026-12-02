@@ -5,6 +5,12 @@
 // (Apple payments only run in the app); it reads the tier from the server.
 
 import { Capacitor } from "@capacitor/core";
+// Imported statically on purpose. A Capacitor plugin is a proxy that answers to
+// ANY property, including `then` — so returning it from an async function (or
+// awaiting it) makes JavaScript treat it as a promise and call a native
+// "Purchases.then()", which doesn't exist. That silently broke setup in 1.0.5/6.
+// Only ever await the plugin's METHOD calls, never the plugin itself.
+import { Purchases } from "@revenuecat/purchases-capacitor";
 
 // RevenueCat's PUBLIC App Store SDK key (starts with "appl_"). It's meant to
 // ship inside the app. Empty = purchases unavailable, and the app says so.
@@ -14,21 +20,16 @@ export function purchasesAvailable() {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "ios" && !!REVENUECAT_IOS_KEY;
 }
 
-let Purchases = null;
 let configured = false;   // configure() may only run once per app launch
 let currentUser = null;
 let ready = null;         // resolves once RevenueCat is configured for someone
 let initError = "";       // why configure() failed, shown on the Pro screen
 
-async function rc() {
-  if (!Purchases) Purchases = (await import("@revenuecat/purchases-capacitor")).Purchases;
-  return Purchases;
-}
 
 // Configure once, then keep RevenueCat's user in step with whoever is logged in.
 export async function initPurchases(userId) {
   if (!purchasesAvailable() || !userId) return false;
-  const P = await rc();
+  const P = Purchases;
   const step = (async () => {
     if (!configured) {
       await P.configure({ apiKey: REVENUECAT_IOS_KEY, appUserID: userId });
@@ -50,7 +51,7 @@ export async function getProPackage() {
   if (!purchasesAvailable()) return null;
   if (ready) await ready.catch(() => {});
   if (!configured) throw new Error("Purchases couldn't start: " + (initError || "not configured (no signed-in user yet?)"));
-  const P = await rc();
+  const P = Purchases;
   const offerings = await P.getOfferings();
   const cur = offerings && offerings.current;
   const pkg = cur && (cur.monthly || (cur.availablePackages || [])[0]);
@@ -60,7 +61,7 @@ export async function getProPackage() {
 
 // Resolves "purchased" | "cancelled". Throws on a real failure.
 export async function buyPro(pkg) {
-  const P = await rc();
+  const P = Purchases;
   try {
     await P.purchasePackage({ aPackage: pkg });
     return "purchased";
@@ -72,7 +73,7 @@ export async function buyPro(pkg) {
 
 // Resolves true if the restore found an active Pro subscription.
 export async function restorePro() {
-  const P = await rc();
+  const P = Purchases;
   const { customerInfo } = await P.restorePurchases();
   const active = (customerInfo && customerInfo.entitlements && customerInfo.entitlements.active) || {};
   return !!(active.noteblock_rate_review_music_pro || active.pro);
@@ -80,6 +81,6 @@ export async function restorePro() {
 
 export async function logOutPurchases() {
   if (!configured || !currentUser) return;
-  try { const P = await rc(); await P.logOut(); } catch (e) { /* anonymous already, etc. */ }
+  try { await Purchases.logOut(); } catch (e) { /* anonymous already, etc. */ }
   currentUser = null;
 }
