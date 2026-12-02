@@ -1610,6 +1610,18 @@ export default function SoundboardDemo() {
       flash("Image is too large -- try one under 10MB");
       return;
     }
+    // Animated GIFs are a Noteblock Pro perk. The cropper redraws the image
+    // (which freezes a GIF), so Pro GIFs skip it and upload as-is, size-capped.
+    // Before Pro launches, non-admins keep the old behaviour (a still image).
+    if (file.type === "image/gif" && (proGating || isAdminUser)) {
+      if (!(isAdminUser || proStatus.isPro)) { flash("GIF profile pictures are part of Noteblock Pro"); openPro(); return; }
+      if (file.size > 512 * 1024) { flash("GIFs need to be under 512 KB. Try a smaller one"); return; }
+      const reader = new FileReader();
+      reader.onload = () => setDraftAvatarUrl(String(reader.result));
+      reader.onerror = () => flash("Couldn't read that GIF -- try a different file");
+      reader.readAsDataURL(file);
+      return;
+    }
     // Pre-scale to a crop-friendly size, then open the cropper. The cropper
     // outputs the final centered 400px square.
     compressImageFile(file, 1200, 0.92)
@@ -5461,6 +5473,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               {[
                 ["every profile theme", "terminal, netscape, bubble, channel, paint, and new ones as they come"],
                 ["any accent color", "pick any color you want, not just the presets"],
+                ["gif profile pictures", "your profile picture can move"],
                 ["a pro badge", "on your profile, so people know you support Noteblock"],
               ].map(([t, d], i) => (
                 <div key={t} style={{ display: "flex", gap: 12, padding: "13px 14px", borderTop: i ? `1px solid ${LINE}` : "none" }}>
