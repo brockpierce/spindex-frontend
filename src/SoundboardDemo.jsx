@@ -3345,6 +3345,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   // purchase screen's state. Nothing is locked until Pro launches (proLaunched).
   const [proStatus, setProStatus] = useState({ tier: "free", isPro: false, isBeta: false, proExpiresAt: null, proLaunched: false });
   const [proPkg, setProPkg] = useState(null);
+  const [proPkgError, setProPkgError] = useState(""); // why the price couldn't load
   const [proBusy, setProBusy] = useState("");
   // Trying on a locked theme: { theme, restore } while previewing, else null.
   // Applied to the local profile only; never saved.
@@ -4138,7 +4139,14 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   function openPro() {
     setView({ name: "pro", from: view });
     window.scrollTo(0, 0);
-    if (purchasesAvailable()) getProPackage().then(setProPkg).catch(() => setProPkg(null));
+    loadProPackage();
+  }
+  function loadProPackage() {
+    if (!purchasesAvailable()) return;
+    setProPkgError("");
+    getProPackage()
+      .then((pkg) => setProPkg(pkg))
+      .catch((e) => { setProPkg(null); setProPkgError((e && (e.message || e.errorMessage)) || "Couldn't reach the App Store."); });
   }
   // After a purchase or restore: ask the server (which asks RevenueCat), so
   // Pro applies right away instead of waiting for the webhook.
@@ -5466,9 +5474,17 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               </div>
             ) : purchasesAvailable() ? (
               <div style={{ marginBottom: 14 }}>
-                <button className="sb-btn sb-btn-solid" disabled={!proPkg || !!proBusy} onClick={subscribePro} style={{ width: "100%", padding: "13px 0", fontSize: 15, opacity: !proPkg || proBusy ? 0.6 : 1 }}>
-                  {proBusy === "buy" ? "processing…" : proPkg ? `subscribe · ${proPkg.product.priceString} / month` : "loading…"}
-                </button>
+                {proPkgError ? (
+                  <div style={{ border: `1px solid ${LINE}`, padding: "12px 14px", fontSize: 13, color: INK, lineHeight: 1.5 }}>
+                    couldn't load Noteblock Pro right now.
+                    <div style={{ fontSize: 11.5, color: MUTE, marginTop: 4 }}>{proPkgError}</div>
+                    <button onClick={loadProPackage} style={{ marginTop: 8, background: "none", border: "none", padding: 0, color: BLUE, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>try again</button>
+                  </div>
+                ) : (
+                  <button className="sb-btn sb-btn-solid" disabled={!proPkg || !!proBusy} onClick={subscribePro} style={{ width: "100%", padding: "13px 0", fontSize: 15, opacity: !proPkg || proBusy ? 0.6 : 1 }}>
+                    {proBusy === "buy" ? "processing…" : proPkg ? `subscribe · ${proPkg.product.priceString} / month` : "loading…"}
+                  </button>
+                )}
                 <button onClick={restoreProPurchases} disabled={!!proBusy} style={{ display: "block", margin: "12px auto 0", background: "none", border: "none", color: BLUE, fontSize: 13, cursor: "pointer" }}>
                   {proBusy === "restore" ? "restoring…" : "restore purchases"}
                 </button>

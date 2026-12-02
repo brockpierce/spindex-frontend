@@ -17,6 +17,7 @@ export function purchasesAvailable() {
 let Purchases = null;
 let configured = false;   // configure() may only run once per app launch
 let currentUser = null;
+let ready = null;         // resolves once RevenueCat is configured for someone
 
 async function rc() {
   if (!Purchases) Purchases = (await import("@revenuecat/purchases-capacitor")).Purchases;
@@ -27,24 +28,33 @@ async function rc() {
 export async function initPurchases(userId) {
   if (!purchasesAvailable() || !userId) return false;
   const P = await rc();
-  if (!configured) {
-    await P.configure({ apiKey: REVENUECAT_IOS_KEY, appUserID: userId });
-    configured = true;
-  } else if (currentUser !== userId) {
-    await P.logIn({ appUserID: userId });
-  }
-  currentUser = userId;
+  const step = (async () => {
+    if (!configured) {
+      await P.configure({ apiKey: REVENUECAT_IOS_KEY, appUserID: userId });
+      configured = true;
+    } else if (currentUser !== userId) {
+      await P.logIn({ appUserID: userId });
+    }
+    currentUser = userId;
+  })();
+  ready = step;
+  await step;
   return true;
 }
 
 // The monthly Pro package from the current offering, with its local price.
+// Waits for configure() (opening Pro right after launch raced it). Throws with
+// a readable reason when Apple/RevenueCat hand back no product.
 export async function getProPackage() {
   if (!purchasesAvailable()) return null;
+  if (ready) await ready.catch(() => {});
+  if (!configured) throw new Error("Purchases aren't set up yet. Close and reopen the app.");
   const P = await rc();
   const offerings = await P.getOfferings();
   const cur = offerings && offerings.current;
-  if (!cur) return null;
-  return cur.monthly || (cur.availablePackages || [])[0] || null;
+  const pkg = cur && (cur.monthly || (cur.availablePackages || [])[0]);
+  if (!pkg) throw new Error(cur ? "The Pro subscription isn't available from the App Store yet." : "No current offering in RevenueCat.");
+  return pkg;
 }
 
 // Resolves "purchased" | "cancelled". Throws on a real failure.
