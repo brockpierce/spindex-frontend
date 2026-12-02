@@ -18,6 +18,7 @@ let Purchases = null;
 let configured = false;   // configure() may only run once per app launch
 let currentUser = null;
 let ready = null;         // resolves once RevenueCat is configured for someone
+let initError = "";       // why configure() failed, shown on the Pro screen
 
 async function rc() {
   if (!Purchases) Purchases = (await import("@revenuecat/purchases-capacitor")).Purchases;
@@ -38,7 +39,7 @@ export async function initPurchases(userId) {
     currentUser = userId;
   })();
   ready = step;
-  await step;
+  try { await step; initError = ""; } catch (e) { initError = (e && (e.message || e.errorMessage || e.code)) || String(e); throw e; }
   return true;
 }
 
@@ -48,7 +49,7 @@ export async function initPurchases(userId) {
 export async function getProPackage() {
   if (!purchasesAvailable()) return null;
   if (ready) await ready.catch(() => {});
-  if (!configured) throw new Error("Purchases aren't set up yet. Close and reopen the app.");
+  if (!configured) throw new Error("Purchases couldn't start: " + (initError || "not configured (no signed-in user yet?)"));
   const P = await rc();
   const offerings = await P.getOfferings();
   const cur = offerings && offerings.current;
