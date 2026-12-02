@@ -1850,6 +1850,7 @@ export default function SoundboardDemo() {
             pageBackground: data.user.pageBackground || null,
             pageImageUrl: data.user.pageImageUrl || null,
             pageImageLayout: data.user.pageImageLayout || null,
+            boxImages: data.user.boxImages || null,
             profileDrawing: data.user.profileDrawing || null,
             age: data.user.age || null,
             town: data.user.town || null,
@@ -4251,6 +4252,96 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
       setProfile((p) => ({ ...p, pageImageUrl: null, pageImageLayout: null }));
     } catch (err) { flash(err.message || "Couldn't remove it"); }
   }
+  // ---- Pro web2003 box backgrounds (info box / top 3) ----
+  const [boxBgEditor, setBoxBgEditor] = useState(null); // { slot, url, data?, ar, layout }
+  const [boxBgSaving, setBoxBgSaving] = useState(false);
+  const [top3EditMode, setTop3EditMode] = useState(false);
+  const boxFileRef = useRef(null);
+  const boxFileSlot = useRef(null);
+  function pickBoxImage(slot) {
+    if (!proExtrasAllowed) { openPro(); return; }
+    boxFileSlot.current = slot;
+    if (boxFileRef.current) boxFileRef.current.click();
+  }
+  async function startBoxImageUpload(file) {
+    const slot = boxFileSlot.current;
+    if (!file || !slot) return;
+    try {
+      const { data, ar } = await compressPageImage(file);
+      setBoxBgEditor({ slot, url: data, data, ar, layout: null });
+    } catch (e) { flash("Couldn't read that image"); }
+  }
+  function adjustBoxImage(slot) {
+    const cur = profile.boxImages && profile.boxImages[slot];
+    if (!cur) return;
+    const url = BACKEND_URL + cur.url;
+    const im = new Image();
+    im.onload = () => setBoxBgEditor((ed) => (ed && ed.slot === slot ? { ...ed, ar: im.naturalHeight / im.naturalWidth } : ed));
+    im.src = url;
+    setBoxBgEditor({ slot, url, ar: 1, layout: { ...cur.layout } });
+  }
+  async function saveBoxBg() {
+    if (!boxBgEditor || boxBgSaving) return;
+    setBoxBgSaving(true);
+    try {
+      const body = { slot: boxBgEditor.slot, layout: boxBgEditor.layout };
+      if (boxBgEditor.data) body.image = boxBgEditor.data;
+      const res = await apiJson(`${BACKEND_URL}/api/users/box-image`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      setProfile((p) => ({ ...p, boxImages: res.boxImages }));
+      setBoxBgEditor(null);
+    } catch (err) {
+      if (err.status === 403) openPro(); else flash(err.message || "Couldn't save that");
+    } finally { setBoxBgSaving(false); }
+  }
+  async function removeBoxImage(slot) {
+    try {
+      const res = await apiJson(`${BACKEND_URL}/api/users/box-image`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slot, remove: true }) });
+      setProfile((p) => ({ ...p, boxImages: res.boxImages }));
+    } catch (err) { flash(err.message || "Couldn't remove it"); }
+  }
+  // Own box: the photo being placed, else the saved one.
+  function ownBoxBg(slot) {
+    if (boxBgEditor && boxBgEditor.slot === slot) return { url: boxBgEditor.url, layout: boxBgEditor.layout || { x: 0.5, y: 0.5, w: 1 } };
+    const cur = profile.boxImages && profile.boxImages[slot];
+    return cur ? { url: BACKEND_URL + cur.url, layout: cur.layout } : null;
+  }
+  function ownBoxLayer(slot) {
+    const bg = ownBoxBg(slot);
+    return (
+      <>
+        {bg && <BoxBgLayer url={bg.url} layout={bg.layout} />}
+        {boxBgEditor && boxBgEditor.slot === slot && (
+          <BoxBgEditor editor={boxBgEditor} accent={BLUE} onChange={(layout) => setBoxBgEditor((ed) => (ed ? { ...ed, layout } : ed))} />
+        )}
+      </>
+    );
+  }
+  // The "background" row in a box's edit footer (or the placing controls).
+  function boxBgFooter(slot) {
+    if (boxBgEditor && boxBgEditor.slot === slot) {
+      return <BoxBgControls editor={boxBgEditor} accent={BLUE} saving={boxBgSaving}
+        onChange={(layout) => setBoxBgEditor((ed) => (ed ? { ...ed, layout } : ed))}
+        onSave={saveBoxBg} onCancel={() => setBoxBgEditor(null)} />;
+    }
+    const has = !!(profile.boxImages && profile.boxImages[slot]);
+    return (
+      <div className="ui-sans" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "10px 12px", background: "#eef1f8", borderTop: "1px solid #fff" }}>
+        <b style={{ fontSize: 12, color: BLUE, fontFamily: "Verdana, Geneva, Tahoma, sans-serif" }}>background</b>
+        {has ? (
+          <>
+            <button className="pf-friendbtn" onClick={() => adjustBoxImage(slot)} style={{ cursor: "pointer" }}>adjust</button>
+            <button className="pf-friendbtn" onClick={() => pickBoxImage(slot)} style={{ cursor: "pointer" }}>replace</button>
+            <button className="pf-friendbtn" onClick={() => removeBoxImage(slot)} style={{ cursor: "pointer" }}>remove</button>
+          </>
+        ) : (
+          <button className="pf-friendbtn" onClick={() => pickBoxImage(slot)} style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}>
+            upload photo{!proExtrasAllowed && <ProTag outline />}
+          </button>
+        )}
+      </div>
+    );
+  }
+
   // The image behind the page being viewed (or the one being placed).
   function currentPageImage() {
     if (view.name === "profile") {
@@ -5592,7 +5683,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             <div style={{ border: `1px solid ${LINE}`, marginBottom: 22 }}>
               {[
                 ["every profile theme", "terminal, netscape, bubble, channel, paint, and new ones as they come"],
-                ["custom page backgrounds", "any page color, or upload your own photo and place it how you like"],
+                ["custom page backgrounds", "any page color, or your own photos behind your page and web2003 boxes, placed how you like"],
                 ["any accent color", "pick any color you want, not just the presets"],
                 ["gif profile pictures", "your profile picture can move"],
                 ["custom moods", "extra moods for your web2003 info box, or type your own"],
@@ -6479,20 +6570,25 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 rows.push({ label: "Mood", value: <span className="pf-mood-emoticon">{user.mood ? moodText(user.mood) : dash}</span> });
                 return (
                   <div style={{ display: "flex", gap: 28, alignItems: "flex-start", flexWrap: "wrap", marginTop: 20 }}>
-                    <InfoSkinBox skin={user.infoSkin} accent={user.accentColor || BLUE} name={user.displayName || user.username} rows={rows} />
+                    <InfoSkinBox skin={user.infoSkin} accent={user.accentColor || BLUE} name={user.displayName || user.username} rows={rows}
+                      hasBg={!!(user.boxImages && user.boxImages.info)}
+                      bodyLayer={user.boxImages && user.boxImages.info ? <BoxBgLayer url={BACKEND_URL + user.boxImages.info.url} layout={user.boxImages.info.layout} /> : null} />
                     {viewedUserFavorites.length > 0 && (
                       <div className="pf-infobox" style={{ flex: "1 1 340px", minWidth: 300 }}>
                         <div className="pf-infobox-head">{(user.displayName || user.username)}'s Top 3 Albums</div>
-                        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, padding: 12, background: "#eef1f8" }}>
+                        <div className={"nb-boxbody" + (user.boxImages && user.boxImages.top3 ? " has-bg" : "")}>
+                        {user.boxImages && user.boxImages.top3 && <BoxBgLayer url={BACKEND_URL + user.boxImages.top3.url} layout={user.boxImages.top3.layout} />}
+                        <div className="nb-top3-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, padding: 12, background: "#eef1f8" }}>
                           {viewedUserFavorites.slice(0, 3).map((fid) => {
                             const album = fetchedAlbums[fid] || albumById(fid);
                             return (
                               <div key={fid} onClick={() => openAlbum(fid)} className="sb-cover-wrap" style={{ cursor: "pointer" }}>
                                 <div className="pf-card" style={{ lineHeight: 0 }}><AlbumCover album={album} size={150} /></div>
-                                <div style={{ fontSize: 11, fontWeight: 700, color: (user.accentColor || BLUE), textAlign: "center", marginTop: 6 }}>{album.title}</div>
+                                <div style={{ textAlign: "center", marginTop: 6 }}><span className="nb-top3-title" style={{ fontSize: 11, fontWeight: 700, color: (user.accentColor || BLUE) }}>{album.title}</span></div>
                               </div>
                             );
                           })}
+                        </div>
                         </div>
                       </div>
                     )}
@@ -7933,6 +8029,8 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                   accent={BLUE}
                   name={profile.displayName}
                   rows={rows}
+                  bodyLayer={ownBoxLayer("info")}
+                  hasBg={!!ownBoxBg("info")}
                   head={!infoEditMode ? <Pencil size={13} color="currentColor" strokeWidth={2} style={{ cursor: "pointer", flexShrink: 0 }} onClick={startEditing} /> : null}
                   strip={false && infoEditMode ? ( /* info box styles: hidden for now (flip false to bring back) */
                     <InfoSkinStrip value={infoDrafts.infoSkin} allowed={proExtrasAllowed}
@@ -7940,33 +8038,56 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                       onLocked={() => { flash("Info box themes are part of Noteblock Pro"); openPro(); }} />
                   ) : null}
                   footer={infoEditMode ? (
-                    <div className="is-footer" style={{ display: "flex", gap: 8, padding: "10px 12px", background: "#eef1f8" }}>
-                      <button className="pf-friendbtn" onClick={saveAll} style={{ cursor: "pointer" }}>save</button>
-                      <button className="pf-friendbtn" onClick={() => setInfoEditMode(false)} style={{ cursor: "pointer" }}>cancel</button>
-                    </div>
+                    <>
+                      {boxBgFooter("info")}
+                      {!(boxBgEditor && boxBgEditor.slot === "info") && (
+                        <div className="is-footer" style={{ display: "flex", gap: 8, padding: "10px 12px", background: "#eef1f8", borderTop: "1px solid #fff" }}>
+                          <button className="pf-friendbtn" onClick={saveAll} style={{ cursor: "pointer" }}>save</button>
+                          <button className="pf-friendbtn" onClick={() => { setInfoEditMode(false); setBoxBgEditor(null); }} style={{ cursor: "pointer" }}>cancel</button>
+                        </div>
+                      )}
+                    </>
                   ) : null}
                 />
+                <input ref={boxFileRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" style={{ display: "none" }}
+                  onChange={(e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; startBoxImageUpload(f); }} />
                 <div className="pf-infobox" style={{ flex: "1 1 340px", minWidth: 300 }}>
-                  <div className="pf-infobox-head">{profile.displayName}'s Top 3 Albums</div>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, padding: 12, background: "#eef1f8" }}>
+                  <div className="pf-infobox-head" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, position: "relative" }}>
+                    <span>{profile.displayName}'s Top 3 Albums</span>
+                    {!top3EditMode && <Pencil size={13} color="currentColor" strokeWidth={2} style={{ cursor: "pointer", flexShrink: 0, position: "absolute", right: 12 }} onClick={() => setTop3EditMode(true)} aria-label="Edit top 3" />}
+                  </div>
+                  <div className={"nb-boxbody" + (ownBoxBg("top3") ? " has-bg" : "")}>
+                  {ownBoxLayer("top3")}
+                  <div className="nb-top3-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, padding: 12, background: "#eef1f8" }}>
                     {favorites.map((id) => {
                       const album = fetchedAlbums[id] || albumById(id);
                       return (
                         <div key={id} className="sb-cover-wrap" style={{ position: "relative" }}>
                           <div onClick={() => openAlbum(id)} style={{ cursor: "pointer" }}>
                             <div className="pf-card" style={{ lineHeight: 0 }}><AlbumCover album={album} size={150} /></div>
-                            <div style={{ fontSize: 11, fontWeight: 700, color: BLUE, textAlign: "center", marginTop: 6 }}>{album.title}</div>
+                            <div style={{ textAlign: "center", marginTop: 6 }}><span className="nb-top3-title" style={{ fontSize: 11, fontWeight: 700, color: BLUE }}>{album.title}</span></div>
                           </div>
-                          <div onClick={(e) => { e.stopPropagation(); toggleFavorite(id); }} title="Remove favorite" style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: "50%", background: "rgba(120,120,120,0.65)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", zIndex: 2 }}><X size={11} color="#fff" /></div>
+                          {top3EditMode && <div onClick={(e) => { e.stopPropagation(); toggleFavorite(id); }} title="Remove favorite" style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: "50%", background: "rgba(120,120,120,0.65)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", zIndex: 2 }}><X size={11} color="#fff" /></div>}
                         </div>
                       );
                     })}
-                    {[...Array(Math.max(0, 3 - favorites.length))].map((_, i) => (
+                    {(top3EditMode || favorites.length === 0) && [...Array(Math.max(0, 3 - favorites.length))].map((_, i) => (
                       <div key={"addfav" + i} onClick={() => setShowFavPicker(true)} title="Add a favorite album" style={{ aspectRatio: "1 / 1", border: "1.5px dashed #b7c4dd", display: "flex", alignItems: "center", justifyContent: "center", color: "#8a9bbf", cursor: "pointer" }}>
                         <Plus size={16} strokeWidth={1.5} />
                       </div>
                     ))}
                   </div>
+                  </div>
+                  {top3EditMode && (
+                    <>
+                      {boxBgFooter("top3")}
+                      {!(boxBgEditor && boxBgEditor.slot === "top3") && (
+                        <div style={{ display: "flex", gap: 8, padding: "10px 12px", background: "#eef1f8", borderTop: "1px solid #fff" }}>
+                          <button className="pf-friendbtn" onClick={() => { setTop3EditMode(false); setShowFavPicker(false); }} style={{ cursor: "pointer" }}>done</button>
+                        </div>
+                      )}
+                    </>
+                  )}
                   {showFavPicker && favorites.length < 3 && (
                     <div style={{ padding: 12 }}>
                       <AlbumSearchPicker
@@ -10776,7 +10897,7 @@ function infoSkinVars(accent) {
 
 // rows: [{ label, value }] where value is a node (text, an input, a select…).
 // head: extra node at the right of the title bar (edit pencil). strip/footer: edit-mode UI.
-function InfoSkinBox({ skin, accent, name, rows, head, strip, footer }) {
+function InfoSkinBox({ skin, accent, name, rows, head, strip, footer, bodyLayer, hasBg }) {
   const s = INFO_SKINS.includes(skin) ? skin : "default";
   if (s === "default") {
     return (
@@ -10785,9 +10906,12 @@ function InfoSkinBox({ skin, accent, name, rows, head, strip, footer }) {
           <span>{name}'s Info</span>{head}
         </div>
         {strip}
-        {rows.map((r) => (
-          <div className="pf-inforow" key={r.label}><b>{r.label}</b>{r.value}</div>
-        ))}
+        <div className={"nb-boxbody" + (hasBg ? " has-bg" : "")}>
+          {bodyLayer}
+          {rows.map((r) => (
+            <div className="pf-inforow" key={r.label}><b>{r.label}</b>{r.value}</div>
+          ))}
+        </div>
         {footer}
       </div>
     );
@@ -10905,33 +11029,42 @@ function PageBgEditor(props) {
   // Rendered into <body>: the page container clips below the nav bar.
   return createPortal(<PageBgEditorInner {...props} />, document.body);
 }
-function PageBgEditorInner({ editor, onChange, onSave, onCancel, saving, accent }) {
+// Drag to move, pinch / wheel to resize a background image's layout
+// {x, y, w}: fractions of the area it sits in (getSize() -> {w, h} in px).
+function useImagePlacement(layout, onChange, getSize) {
   const pointers = useRef(new Map());
   const start = useRef(null);
-  const l = editor.layout;
-  const setW = (w) => onChange({ ...l, w: Math.min(4, Math.max(0.2, w)) });
+  const clampW = (w) => Math.min(4, Math.max(0.2, w));
   const begin = () => {
     const pts = [...pointers.current.values()];
-    start.current = { l: { ...l }, pts: pts.map((p) => ({ ...p })), dist: pts.length > 1 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0 };
-  };
-  const down = (e) => { e.currentTarget.setPointerCapture(e.pointerId); pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); begin(); };
-  const move = (e) => {
-    if (!pointers.current.has(e.pointerId) || !start.current) return;
-    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const pts = [...pointers.current.values()], s = start.current;
-    const vw = window.innerWidth || 1, vh = window.innerHeight || 1;
-    const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length, cy = pts.reduce((a, p) => a + p.y, 0) / pts.length;
-    const sx = s.pts.reduce((a, p) => a + p.x, 0) / s.pts.length, sy = s.pts.reduce((a, p) => a + p.y, 0) / s.pts.length;
-    let w = s.l.w;
-    if (pts.length > 1 && s.dist > 0) w = Math.min(4, Math.max(0.2, s.l.w * (Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) / s.dist)));
-    onChange({ x: s.l.x + (cx - sx) / vw, y: s.l.y + (cy - sy) / vh, w });
+    start.current = { l: { ...layout }, pts: pts.map((p) => ({ ...p })), dist: pts.length > 1 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0 };
   };
   const up = (e) => { pointers.current.delete(e.pointerId); if (pointers.current.size) begin(); else start.current = null; };
-  const wheel = (e) => setW(l.w * (e.deltaY < 0 ? 1.06 : 1 / 1.06));
+  return {
+    onPointerDown: (e) => { e.currentTarget.setPointerCapture(e.pointerId); pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); begin(); },
+    onPointerMove: (e) => {
+      if (!pointers.current.has(e.pointerId) || !start.current) return;
+      pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const pts = [...pointers.current.values()], st = start.current, sz = getSize();
+      const avg = (arr, k) => arr.reduce((a, p) => a + p[k], 0) / arr.length;
+      let w = st.l.w;
+      if (pts.length > 1 && st.dist > 0) w = clampW(st.l.w * (Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) / st.dist));
+      onChange({ x: st.l.x + (avg(pts, "x") - avg(st.pts, "x")) / (sz.w || 1), y: st.l.y + (avg(pts, "y") - avg(st.pts, "y")) / (sz.h || 1), w });
+    },
+    onPointerUp: up,
+    onPointerCancel: up,
+    onWheel: (e) => onChange({ ...layout, w: clampW(layout.w * (e.deltaY < 0 ? 1.06 : 1 / 1.06)) }),
+  };
+}
+
+function PageBgEditorInner({ editor, onChange, onSave, onCancel, saving, accent }) {
+  const l = editor.layout;
+  const setW = (w) => onChange({ ...l, w: Math.min(4, Math.max(0.2, w)) });
+  const handlers = useImagePlacement(l, onChange, () => ({ w: window.innerWidth, h: window.innerHeight }));
   return (
     <>
       <div
-        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={wheel}
+        {...handlers}
         style={{ position: "fixed", inset: 0, zIndex: 9000, cursor: "move", touchAction: "none", background: "transparent" }}
       >
         <div style={{
@@ -10957,6 +11090,53 @@ function PageBgEditorInner({ editor, onChange, onSave, onCancel, saving, accent 
         </div>
       </div>
     </>
+  );
+}
+
+// ---------------- Pro web2003 box backgrounds (info box, top 3) ----------------
+// A photo behind one box's body. layout as above, relative to the box body.
+function BoxBgLayer({ url, layout }) {
+  const l = layout || { x: 0.5, y: 0.5, w: 1 };
+  return (
+    <div aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: -1, overflow: "hidden", pointerEvents: "none" }}>
+      <img src={url} alt="" draggable={false} style={{
+        position: "absolute", left: `${l.x * 100}%`, top: `${l.y * 100}%`, width: `${l.w * 100}%`, maxWidth: "none", height: "auto",
+        transform: "translate(-50%, -50%)", userSelect: "none",
+      }} />
+    </div>
+  );
+}
+// Drag/pinch layer over a box body while placing its photo. layout null = fit.
+function BoxBgEditor({ editor, onChange, accent }) {
+  const ref = useRef(null);
+  const size = () => { const r = ref.current ? ref.current.getBoundingClientRect() : { width: 1, height: 1 }; return { w: r.width || 1, h: r.height || 1 }; };
+  useLayoutEffect(() => {
+    if (!editor.layout && ref.current) { const { w, h } = size(); onChange({ x: 0.5, y: 0.5, w: Math.max(1, (h / w) / (editor.ar || 1)) }); }
+  }, [editor.layout, editor.ar]);
+  const l = editor.layout || { x: 0.5, y: 0.5, w: 1 };
+  const handlers = useImagePlacement(l, onChange, size);
+  return (
+    <div ref={ref} {...handlers} style={{ position: "absolute", inset: 0, zIndex: 5, cursor: "move", touchAction: "none" }}>
+      <div style={{
+        position: "absolute", left: `${l.x * 100}%`, top: `${l.y * 100}%`, width: `${l.w * 100}%`, aspectRatio: `1 / ${editor.ar || 1}`,
+        transform: "translate(-50%, -50%)", outline: `2px dashed ${accent}`, outlineOffset: -1, boxShadow: "0 0 0 1px rgba(255,255,255,.8)", pointerEvents: "none",
+      }} />
+    </div>
+  );
+}
+// Size / fit / cancel / save under a box while placing its photo.
+function BoxBgControls({ editor, onChange, onSave, onCancel, saving, accent }) {
+  const l = editor.layout || { x: 0.5, y: 0.5, w: 1 };
+  return (
+    <div className="ui-sans" style={{ padding: "10px 12px", background: "#eef1f8", borderTop: "1px solid #fff" }}>
+      <div style={{ fontSize: 11.5, color: "#6b6b74", marginBottom: 6 }}>drag the photo to move it · pinch or slide to resize</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <input type="range" min={0.2} max={4} step={0.01} value={l.w} onChange={(e) => onChange({ ...l, w: +e.target.value })} style={{ flex: "1 1 120px", accentColor: accent }} aria-label="Box background size" />
+        <button className="pf-friendbtn" onClick={() => onChange(null)} style={{ cursor: "pointer" }}>fit</button>
+        <button className="pf-friendbtn" onClick={onCancel} disabled={saving} style={{ cursor: "pointer" }}>cancel</button>
+        <button className="pf-friendbtn" onClick={onSave} disabled={saving} style={{ cursor: "pointer" }}>{saving ? "saving…" : "save photo"}</button>
+      </div>
+    </div>
   );
 }
 
