@@ -380,8 +380,7 @@
 .is-tab-pro { margin-left: 4px; font-size: 9px; border: 1px solid currentColor; padding: 0 3px; }
 
 /* Pro web2003 box backgrounds: the photo sits behind the box body; rows and
-   the top 3 grid turn translucent so it shows through but text stays readable. */
+   the top 3 grid get the same light wash so it shows through but text stays readable. */
 .nb-boxbody { position: relative; isolation: isolate; }
 .nb-boxbody.has-bg .pf-inforow { background: rgba(238, 241, 248, 0.78); }
-.nb-boxbody.has-bg .nb-top3-grid { background: rgba(238, 241, 248, 0.35) !important; }
-.nb-boxbody.has-bg .nb-top3-title { background: rgba(255, 255, 255, 0.85); padding: 2px 5px; display: inline-block; }
+.nb-boxbody.has-bg .nb-top3-grid { background: rgba(238, 241, 248, 0.78) !important; }
