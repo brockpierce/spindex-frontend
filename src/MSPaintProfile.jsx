@@ -35,6 +35,44 @@ function PixelPro({ color }) {
   );
 }
 
+// Four versions of the hand-drawn square (as drawn, mirrored left-right,
+// up-down, and both), so a row of framed covers doesn't look stamped.
+const flipHand = (d, fx, fy) => d.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g,
+  (_, x, y) => `${fx ? (100 - +x).toFixed(1) : x} ${fy ? (100 - +y).toFixed(1) : y}`);
+const toUnitHand = (d) => d.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g,
+  (_, x, y) => `${((+x + 3) / 106).toFixed(4)} ${((+y + 3) / 106).toFixed(4)}`);
+const HAND_VARIANTS = [flipHand(HAND_SQUARE, 0, 0), flipHand(HAND_SQUARE, 1, 0), flipHand(HAND_SQUARE, 0, 1), flipHand(HAND_SQUARE, 1, 1)];
+const HAND_VARIANTS_UNIT = HAND_VARIANTS.map(toUnitHand);
+
+// Clip shapes for HandFrame, rendered once per paint profile.
+function HandFrameDefs() {
+  return (
+    <svg aria-hidden="true" width="0" height="0" style={{ position: "absolute", width: 0, height: 0 }}>
+      <defs>
+        {HAND_VARIANTS_UNIT.map((d, i) => (
+          <clipPath key={i} id={`nb-hand-${i}`} clipPathUnits="objectBoundingBox"><path d={d} /></clipPath>
+        ))}
+      </defs>
+    </svg>
+  );
+}
+
+// An album cover inside the hand-drawn square: the picture is cut to the line
+// (so no white shows where it wobbles) and the line is drawn on top.
+function HandFrame({ variant = 0, stroke = 3, style, children }) {
+  const v = ((variant % 4) + 4) % 4;
+  return (
+    <div style={{ position: "relative", ...style }}>
+      <div className="nb-paint-avatar" style={{ width: "100%", height: "100%", display: "flex", overflow: "hidden", background: "#fff", clipPath: `url(#nb-hand-${v})`, WebkitClipPath: `url(#nb-hand-${v})` }}>
+        {children}
+      </div>
+      <svg aria-hidden="true" viewBox="-3 -3 106 106" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "visible" }}>
+        <path d={HAND_VARIANTS[v]} fill="none" stroke="#000" strokeWidth={stroke} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      </svg>
+    </div>
+  );
+}
+
 // bevel helpers
 const raised = { border: "2px solid", borderColor: "#ffffff #404040 #404040 #ffffff", background: "#c0c0c0" };
 const sunken = { border: "2px solid", borderColor: "#404040 #ffffff #ffffff #404040", background: "#fff" };
@@ -60,8 +98,23 @@ export default function MSPaintProfile({
   initialDrawing, onSaveDrawing,
   onOpenSettings, onOpenAlbum, onOpenReview, onOpenUser,
   renderAvatar, renderAlbumCover, backButton, onStatClick, isPro = false,
+  mixes = [], queued = [], onOpenMix, onShowAllReviews, onShowAllQueued, onNeedAlbum,
 }) {
   const nameColor = accentColor || "#d6006e";
+  // Load album details for covers we don't have yet (queued albums especially),
+  // asking once per album, like the other themes do.
+  const askedRef = useRef(new Set());
+  useEffect(() => {
+    if (!onNeedAlbum) return;
+    const need = (id, album) => {
+      if (!id || askedRef.current.has(id)) return;
+      if (album && album.title && album.title !== "Unknown Album") return;
+      askedRef.current.add(id); onNeedAlbum(id);
+    };
+    (albums || []).forEach((a) => a && need(a.id, a.album));
+    (queued || []).forEach((a) => a && need(a.id, a.album));
+    (reviews || []).forEach((r) => r && need(r.albumId, r.album));
+  }, [albums, queued, reviews, onNeedAlbum]);
   const [tool, setTool] = useState("pencil");
   const [palOpen, setPalOpen] = useState(false); // the colour popup from the toolbar
   const [color, setColor] = useState("#ff0000"); // red: easy to spot
@@ -282,6 +335,7 @@ export default function MSPaintProfile({
 
   return (
     <div style={{ background: "#008080", padding: isMobile ? 8 : 22, fontFamily: '"MSPain","Trebuchet MS",Tahoma,sans-serif', boxShadow: "0 0 0 100vmax #008080", clipPath: "inset(0 -100vmax)", overflowX: "hidden" }}>
+      <HandFrameDefs />
       <div style={{ maxWidth: 1000, width: "100%", margin: "0 auto", border: isMobile ? "2px solid" : "3px solid", borderColor: "#ffffff #404040 #404040 #ffffff", background: "#c0c0c0", boxShadow: isMobile ? "2px 2px 0 rgba(0,0,0,.4)" : "3px 3px 0 rgba(0,0,0,.5)", boxSizing: "border-box", overflow: "hidden" }}>
 
         {/* title bar */}
@@ -381,11 +435,9 @@ export default function MSPaintProfile({
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: isMobile ? 10 : 14, maxWidth: "100%" }}>
                   {(albums || []).map((alb, i) => (
                     <div key={i} style={{ pointerEvents: "auto", cursor: "pointer" }} onClick={() => onOpenAlbum && onOpenAlbum(alb.id)}>
-                      <div style={{ ...sunken, padding: 3, aspectRatio: "1", overflow: "hidden", minWidth: 0 }}>
-                        <div style={{ width: "100%", height: "100%", overflow: "hidden", display: "flex" }}>
-                          {renderAlbumCover ? renderAlbumCover(alb) : (alb.src ? <img src={alb.src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <div style={{ width: "100%", height: "100%", background: "#0a3a8a" }} />)}
-                        </div>
-                      </div>
+                      <HandFrame variant={i} stroke={3} style={{ aspectRatio: "1", minWidth: 0 }}>
+                        {renderAlbumCover ? renderAlbumCover(alb) : (alb.src ? <img src={alb.src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <div style={{ width: "100%", height: "100%", background: "#0a3a8a" }} />)}
+                      </HandFrame>
                       <div style={{ fontSize: 15, color: "#0000c0", textAlign: "center", marginTop: 6 }}>{alb.title}</div>
                     </div>
                   ))}
@@ -397,9 +449,9 @@ export default function MSPaintProfile({
                   {(reviews || []).map((r, i) => (
                     <div key={i} style={{ background: "#f4f4f4", border: "2px solid #808080", padding: 12, pointerEvents: "auto", cursor: "pointer" }} onClick={() => onOpenReview && onOpenReview(r)}>
                       <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-                        <div style={{ width: 84, height: 84, ...sunken, padding: 2, flexShrink: 0 }}>
-                          {r.renderCover ? r.renderCover(80) : (r.src ? <img src={r.src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <div style={{ width: "100%", height: "100%", background: "#0a3a8a" }} />)}
-                        </div>
+                        <HandFrame variant={i + 1} stroke={2.5} style={{ width: 84, height: 84, flexShrink: 0 }}>
+                          {r.renderCover ? r.renderCover(84) : (r.src ? <img src={r.src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <div style={{ width: "100%", height: "100%", background: "#0a3a8a" }} />)}
+                        </HandFrame>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 22, color: nameColor }}>{r.score}/10</div>
                           <div style={{ fontSize: 16, color: "#000", fontWeight: 700 }}>{r.albumTitle}</div>
@@ -410,7 +462,53 @@ export default function MSPaintProfile({
                       {r.favoriteTrack && <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: 14, color: "#444" }}><img src={HEART} width="18" height="16" alt="" /> {r.favoriteTrack}</div>}
                     </div>
                   ))}
+                  {(reviews || []).length === 0 && <div style={{ fontSize: 16, color: "#444", textAlign: "center", padding: "6px 0" }}>no reviews yet</div>}
                 </div>
+                {onShowAllReviews && (reviews || []).length > 0 && (
+                  <div style={{ textAlign: "right", marginTop: 10 }}>
+                    <span onClick={onShowAllReviews} style={{ pointerEvents: "auto", cursor: "pointer", color: "#0000c0", textDecoration: "underline", fontSize: 16 }}>see all reviews »</span>
+                  </div>
+                )}
+
+                {/* mixes */}
+                {(mixes || []).length > 0 && (
+                  <>
+                    <SectionBar>mixes</SectionBar>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: isMobile ? 10 : 14 }}>
+                      {mixes.map((m, mi) => (
+                        <div key={m.id} onClick={() => onOpenMix && onOpenMix(m.id)} style={{ pointerEvents: "auto", cursor: "pointer", textAlign: "center", minWidth: 0 }}>
+                          <HandFrame variant={mi + 2} stroke={3} style={{ aspectRatio: "1" }}>
+                            <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>{m.cover}</div>
+                          </HandFrame>
+                          <div style={{ fontSize: 15, color: "#0000c0", marginTop: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.title}</div>
+                          <div style={{ fontSize: 13, color: "#444" }}>{m.count} album{m.count === 1 ? "" : "s"}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {/* queued (want to listen) */}
+                {(queued || []).length > 0 && (
+                  <>
+                    <SectionBar>queued</SectionBar>
+                    <div style={{ display: "grid", gridTemplateColumns: `repeat(${isMobile ? 3 : 4},minmax(0,1fr))`, gap: isMobile ? 8 : 12 }}>
+                      {queued.slice(0, 12).map((q, qi) => (
+                        <div key={q.id} onClick={() => onOpenAlbum && onOpenAlbum(q.id)} style={{ pointerEvents: "auto", cursor: "pointer", minWidth: 0 }}>
+                          <HandFrame variant={qi + 3} stroke={2.5} style={{ aspectRatio: "1" }}>
+                            {renderAlbumCover ? renderAlbumCover(q) : <div style={{ width: "100%", height: "100%", background: "#0a3a8a" }} />}
+                          </HandFrame>
+                          <div style={{ fontSize: 13, color: "#0000c0", textAlign: "center", marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{q.title}</div>
+                        </div>
+                      ))}
+                    </div>
+                    {queued.length > 12 && onShowAllQueued && (
+                      <div style={{ textAlign: "right", marginTop: 10 }}>
+                        <span onClick={onShowAllQueued} style={{ pointerEvents: "auto", cursor: "pointer", color: "#0000c0", textDecoration: "underline", fontSize: 16 }}>show all queued ({queued.length}) »</span>
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
             </div>
           </div>
