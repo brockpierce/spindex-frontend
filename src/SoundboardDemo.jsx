@@ -6393,12 +6393,12 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               {viewedUserFavorites.length > 0 && user.profileTheme !== "web2003" && (
                 <div style={{ marginTop: 26 }}>
                   <div style={{ fontSize: 14, textTransform: "uppercase", letterSpacing: "0.05em", color: INK, marginBottom: 14, textAlign: "center", fontWeight: 400 }}>top 3 albums</div>
-                  <div style={{ display: "flex", gap: isMobile ? 20 : 28, justifyContent: user.profileTheme === "terminal" ? "flex-start" : "center" }}>
+                  <div style={{ display: "flex", gap: isMobile ? 20 : 28, justifyContent: "center" }}>
                     {viewedUserFavorites.map((fid) => {
                       const fAlbum = fetchedAlbums[fid] || albumById(fid);
                       const favSize = isMobile ? 96 : 180;
                       return (
-                        <div key={fid} onClick={() => openAlbum(fid)} className="sb-cover-wrap" style={{ textAlign: user.profileTheme === "terminal" ? "left" : "center", maxWidth: favSize, minWidth: 0 }}>
+                        <div key={fid} onClick={() => openAlbum(fid)} className="sb-cover-wrap" style={{ textAlign: "center", maxWidth: favSize, minWidth: 0 }}>
                           {(user.profileTheme === "terminal" || user.profileTheme === "geocities") ? (
                             <div className="pf-card" style={{ display: "inline-block", lineHeight: 0 }}><AlbumCover album={fAlbum} size={favSize} /></div>
                           ) : (
@@ -6413,7 +6413,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               )}
 
               <div style={{ marginTop: 30 }}>
-                <div style={{ fontSize: 14, textTransform: "uppercase", letterSpacing: "0.05em", color: INK, marginBottom: 14, textAlign: isMobile ? "center" : "left", fontWeight: 400 }} className="ui-sans">reviews</div>
+                <div style={{ fontSize: 14, textTransform: "uppercase", letterSpacing: "0.05em", color: INK, marginBottom: 14, textAlign: isMobile || user.profileTheme === "geocities" ? "center" : "left", fontWeight: 400 }} className="ui-sans">reviews</div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                   {(showAllUserReviews ? userReviews : userReviews.slice(0, 3)).map((r, i) => {
                     const album = fetchedAlbums[r.albumId] || albumById(r.albumId) || { id: r.albumId, title: "Loading...", artist: "", artistName: "", year: null };
@@ -7894,7 +7894,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               <div className={profile.profileTheme ? "pf-section-wrap" : ""} style={profile.profileTheme ? { marginBottom: 14 } : {}}>
                 <span className={profile.profileTheme ? "pf-section" : ""} style={profile.profileTheme ? {} : { fontSize: 14, textTransform: "uppercase", letterSpacing: "0.05em", color: INK, textAlign: "center", fontWeight: 400, display: "block", marginBottom: 14 }}>top 3 albums</span>
               </div>
-              <div style={{ display: "flex", gap: isMobile ? 20 : 28, justifyContent: profile.profileTheme === "terminal" ? "flex-start" : "center" }}>
+              <div style={{ display: "flex", gap: isMobile ? 20 : 28, justifyContent: "center" }}>
                 {favorites.map((id) => {
                   const album = fetchedAlbums[id] || albumById(id);
                   if (!fetchedAlbums[id] && album.title === "Unknown Album") {
@@ -7969,7 +7969,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             </div>
 
             <div style={{ marginTop: 30 }}>
-              <div className={profile.profileTheme ? "pf-section-wrap" : ""} style={profile.profileTheme ? { marginBottom: 14, textAlign: "left" } : {}}><span className={profile.profileTheme ? "pf-section" : ""} style={profile.profileTheme ? {} : { fontSize: 14, textTransform: "uppercase", letterSpacing: "0.05em", color: INK, marginBottom: 14, textAlign: isMobile ? "center" : "left", fontWeight: 400, display: "block" }}>recent reviews</span></div>
+              <div className={profile.profileTheme ? "pf-section-wrap" : ""} style={profile.profileTheme ? { marginBottom: 14 } : {}}><span className={profile.profileTheme ? "pf-section" : ""} style={profile.profileTheme ? {} : { fontSize: 14, textTransform: "uppercase", letterSpacing: "0.05em", color: INK, marginBottom: 14, textAlign: isMobile ? "center" : "left", fontWeight: 400, display: "block" }}>recent reviews</span></div>
               <div style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: isMobile ? "center" : "flex-start" }}>
                 {(() => {
                   const sorted = [...listenEntries(reviews, myRelistens)].sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : (a.id < b.id ? 1 : -1)));
@@ -11520,7 +11520,7 @@ function BubbleProfile({ displayName, username, bio, isMobile, accent, stats, al
           </div>
           <div style={{ minWidth: 0, textAlign: "left" }}>
             <div style={{ fontSize: isMobile ? 28 : 40, fontWeight: 700, color: "#fff", letterSpacing: "-.02em", lineHeight: 1, textShadow: NAME_SH, overflowWrap: "anywhere" }}>{displayName || username}</div>
-            <div style={{ fontSize: isMobile ? 13 : 15, color: "#E6F3FC", textShadow: WHITE_SH, marginTop: 6 }}>@{(username || "").toLowerCase()}{isPro && <GlossyProBadge accent={accent} />}</div>
+            <div style={{ fontSize: isMobile ? 13 : 15, color: "#E6F3FC", textShadow: WHITE_SH, marginTop: 6 }}>@{(username || "").toLowerCase()}<TierBadge isPro={isPro} color={accent} /></div>
             {bio && <div style={{ ...pill, marginTop: 4, cursor: "default", padding: isMobile ? "3px 10px" : "5px 14px", fontSize: isMobile ? 12 : 14, whiteSpace: isMobile ? "nowrap" : "normal", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{bio}</div>}
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: isMobile ? "stretch" : "flex-end", gap: isMobile ? 8 : 10 }}>
