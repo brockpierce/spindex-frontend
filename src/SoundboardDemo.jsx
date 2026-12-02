@@ -1284,17 +1284,48 @@ function DmBubble({ style, children }) {
   return <div ref={ref} style={{ ...style, boxSizing: "border-box" }}><span>{children}</span></div>;
 }
 
-// The little "PRO" tag: on locked themes/colours, the Pro row and screen.
-function ProTag({ big = false }) {
+// White or near-black text, whichever reads better on `hex`.
+function inkOn(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim());
+  if (!m) return "#fff";
+  const n = parseInt(m[1], 16), ch = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+  const lum = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  return lum > 0.4 ? "#111" : "#fff";
+}
+
+// The little "PRO" tag. Takes the accent colour it's shown in (the profile
+// owner's on profiles; yours elsewhere), so it never clashes with a theme.
+function ProTag({ big = false, color }) {
+  const { BLUE } = useTheme() || {}; // safe outside the theme provider too
+  const bg = color || BLUE || "#1F388A";
   return (
-    <span className="ui-sans" style={{ display: "inline-block", fontSize: big ? 12 : 9.5, fontWeight: 800, letterSpacing: "0.08em", color: "#fff", background: "#1F388A", padding: big ? "3px 8px" : "2px 5px", lineHeight: 1.2, flexShrink: 0 }}>PRO</span>
+    <span className="ui-sans" style={{ display: "inline-block", fontSize: big ? 12 : 9.5, fontWeight: 800, letterSpacing: "0.08em", color: inkOn(bg), background: bg, padding: big ? "3px 8px" : "2px 5px", lineHeight: 1.2, flexShrink: 0 }}>PRO</span>
+  );
+}
+
+// Bubble (Frutiger Aero) theme: a glossy rounded pill in the profile's accent.
+function GlossyProBadge({ accent }) {
+  const base = hexToHsl(accent) || { h: 212, s: 60, l: 45 };
+  const H = base.h, S = Math.max(35, Math.min(90, base.s));
+  return (
+    <span className="ui-sans" style={{
+      position: "relative", display: "inline-block", marginLeft: 8, verticalAlign: "middle", overflow: "hidden",
+      padding: "1px 7px 2px", borderRadius: 999, fontSize: 9, fontWeight: 800, letterSpacing: "0.08em", lineHeight: 1.3, color: "#fff",
+      textShadow: `0 1px 1px hsla(${H}, ${S}%, 20%, .6)`,
+      background: `linear-gradient(180deg, hsl(${H}, ${S}%, 72%) 0%, hsl(${H}, ${S}%, 52%) 50%, hsl(${H}, ${S}%, 40%) 51%, hsl(${H}, ${S}%, 58%) 100%)`,
+      border: `1px solid hsl(${H}, ${S}%, 32%)`,
+      boxShadow: `inset 0 1px 0 rgba(255,255,255,.75), 0 1px 3px hsla(${H}, ${S}%, 20%, .35)`,
+    }}>
+      <span aria-hidden="true" style={{ position: "absolute", left: 2, right: 2, top: 1, height: "42%", borderRadius: 999, background: "linear-gradient(180deg, rgba(255,255,255,.85), rgba(255,255,255,.15))", pointerEvents: "none" }} />
+      <span style={{ position: "relative" }}>PRO</span>
+    </span>
   );
 }
 
 // Next to a profile's @handle: PRO for subscribers. Beta members get no
 // visible badge; their perk is just keeping the themes they had.
-function TierBadge({ isPro }) {
-  if (isPro) return <span style={{ marginLeft: 8, verticalAlign: "middle", display: "inline-flex" }}><ProTag /></span>;
+function TierBadge({ isPro, color }) {
+  if (isPro) return <span style={{ marginLeft: 8, verticalAlign: "middle", display: "inline-flex" }}><ProTag color={color} /></span>;
   return null;
 }
 
@@ -4067,7 +4098,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
     apiJson(`${BACKEND_URL}/api/album-requests/${r.id}/approve`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: r.title, artistName: r.artistName }),
+      body: JSON.stringify({ title: r.title, artistName: r.artistName, releaseYear: r.releaseYear || null }),
     })
       .then((d) => {
         const a = d.album;
@@ -5514,6 +5545,12 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                             <input value={r[field]} maxLength={200} onChange={(e) => editAlbumRequest(r.id, field, e.target.value)} style={{ width: "100%", boxSizing: "border-box", border: "1px solid " + LINE, borderRadius: 0, padding: "8px 10px", fontSize: 14, outline: "none", background: BG, color: INK }} />
                           </label>
                         ))}
+                        <label style={{ display: "block", marginBottom: 10 }}>
+                          <div style={{ fontSize: 11.5, color: MUTE, marginBottom: 4 }}>release year <span style={{ opacity: 0.7 }}>(optional)</span></div>
+                          <input value={r.releaseYear || ""} inputMode="numeric" maxLength={4} placeholder="e.g. 2023"
+                            onChange={(e) => editAlbumRequest(r.id, "releaseYear", e.target.value.replace(/\D/g, "").slice(0, 4))}
+                            style={{ width: 110, boxSizing: "border-box", border: "1px solid " + LINE, borderRadius: 0, padding: "8px 10px", fontSize: 14, outline: "none", background: BG, color: INK }} />
+                        </label>
                         <div style={{ display: "flex", gap: 16, alignItems: "center", marginTop: 4 }}>
                           <button onClick={() => approveAlbumRequest(r)} style={{ background: "transparent", border: "none", color: BLUE, fontSize: 13, cursor: "pointer", padding: 0, fontWeight: 600 }}>approve</button>
                           <button onClick={() => rejectAlbumRequest(r)} style={{ background: "transparent", border: "none", color: "#c0392b", fontSize: 13, cursor: "pointer", padding: 0 }}>reject</button>
@@ -6128,6 +6165,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             const toAlbum = (id) => { const a = fetchedAlbums[id] || albumById(id); return { id, title: a && a.title !== "Unknown Album" ? a.title : "", album: a }; };
             return (
               <ThemeComp
+                isPro={!!user.isPro}
                 displayName={user.displayName || user.username}
                 username={user.username}
                 bio={user.bio}
@@ -6166,6 +6204,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
           if (user.profileTheme === "mspaint") {
             return (
               <MSPaintProfile
+                isPro={!!user.isPro}
                 displayName={user.displayName || user.username}
                 username={user.username}
                 bio={user.bio}
@@ -6208,7 +6247,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                   <Avatar username={user.username} size={isMobile ? 88 : 120} />
                   <div className="ui-sans" style={{ textAlign: "left", minWidth: 0 }}>
                     <div className="pf-name" style={user.profileTheme ? { textAlign: "left", ...terminalNameSize(user.profileTheme, user.displayName || user.username, isMobile) } : { fontSize: isMobile ? 24 : 30, fontWeight: 700, lineHeight: 1.15, letterSpacing: "-0.01em", textAlign: "left" }}>{user.displayName || user.username}{user.profileTheme === "terminal" && <span className="pf-cursor" style={{ marginLeft: 6 }}></span>}</div>
-                    <div className="pf-handle" style={user.profileTheme ? { textAlign: "left", marginTop: 3 } : { fontSize: isMobile ? 14 : 16, color: MUTE, marginTop: 3, textAlign: "left" }}>@{(user.username || "").toLowerCase()}<TierBadge isPro={user.isPro} /></div>
+                    <div className="pf-handle" style={user.profileTheme ? { textAlign: "left", marginTop: 3 } : { fontSize: isMobile ? 14 : 16, color: MUTE, marginTop: 3, textAlign: "left" }}>@{(user.username || "").toLowerCase()}<TierBadge isPro={user.isPro} color={user.accentColor || undefined} /></div>
                     {user.bio && <div className="pf-tagline" style={user.profileTheme === "web2003" ? { marginTop: 10, maxWidth: 480, textAlign: "left", fontStyle: "italic", fontWeight: 700 } : user.profileTheme ? { marginTop: 10, maxWidth: 480, textAlign: "left" } : { fontSize: isMobile ? 14 : 15, color: MUTE, marginTop: 10, maxWidth: 480, lineHeight: 1.5, textAlign: "left" }}>{user.profileTheme === "web2003" ? `"${user.bio}"` : (!isMobile && user.bio.length > 30 ? user.bio.slice(0, 30) + "…" : user.bio)}</div>}
                     {user.profileTheme === "web2003" && (
                       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
@@ -7522,6 +7561,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
 
         {view.name === "profile" && profile.profileTheme === "mspaint" && (
           <MSPaintProfile
+            isPro={proStatus.isPro}
             displayName={profile.displayName}
             username={profile.username}
             bio={profile.bio}
@@ -7549,6 +7589,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
         )}
         {view.name === "profile" && profile.profileTheme === "bubble" && fancyOwnTheme && (<>
           <BubbleProfile
+            isPro={proStatus.isPro}
             displayName={profile.displayName}
             username={profile.username}
             bio={profile.bio}
@@ -7585,6 +7626,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
         </>)}
         {view.name === "profile" && profile.profileTheme === "channel" && fancyOwnTheme && (
           <ChannelProfile
+            isPro={proStatus.isPro}
             displayName={profile.displayName}
             username={profile.username}
             bio={profile.bio}
@@ -7651,7 +7693,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 )}
                 <div className="ui-sans" style={{ textAlign: "left", minWidth: 0, display: "flex", flexDirection: "column", gap: profile.profileTheme ? 0 : 6, lineHeight: profile.profileTheme ? 1.1 : "inherit" }}>
                   <div className="pf-name" style={profile.profileTheme ? { textAlign: "left", ...terminalNameSize(profile.profileTheme, profile.displayName, isMobile) } : { fontSize: isMobile ? 24 : 30, fontWeight: 400, lineHeight: 1.15, letterSpacing: "-0.01em", textAlign: "left" }}>{profile.displayName}{profile.profileTheme === "terminal" && <span className="pf-cursor" style={{ marginLeft: 6 }}></span>}</div>
-                  <div className="pf-handle" style={profile.profileTheme ? { textAlign: "left" } : { fontSize: isMobile ? 14 : 16, color: MUTE, textAlign: "left" }}>@{(profile.username || "").toLowerCase()}<TierBadge isPro={proStatus.isPro} /></div>
+                  <div className="pf-handle" style={profile.profileTheme ? { textAlign: "left" } : { fontSize: isMobile ? 14 : 16, color: MUTE, textAlign: "left" }}>@{(profile.username || "").toLowerCase()}<TierBadge isPro={proStatus.isPro} color={BLUE} /></div>
                   {profile.bio && <div className="pf-tagline" style={profile.profileTheme === "web2003" ? { maxWidth: 480, textAlign: "left", fontStyle: "italic", fontWeight: 700 } : profile.profileTheme ? { maxWidth: 480, textAlign: "left" } : { fontSize: isMobile ? 14 : 15, color: MUTE, maxWidth: 480, lineHeight: 1.5, textAlign: "left" }}>{profile.profileTheme === "web2003" ? `"${profile.bio}"` : (!isMobile && profile.bio.length > 30 ? profile.bio.slice(0, 30) + "…" : profile.bio)}</div>}
                 </div>
               </div>
@@ -10934,7 +10976,7 @@ function BadgeCellInner({ def, earned, isMobile }) {
 // Admin-only test theme. Restyles the profile body only (nav bar unchanged).
 function ChannelProfile({ displayName, username, bio, isMobile, isOwn = true, accent, pageBg, stats, albums, reviews, mixes, queued,
                           onOpenSettings, onOpenMix, onShowAllQueued, onShowAllReviews, onOpenAlbum, onRemoveFavorite, onAddFavorite, onNeedAlbum, onStatClick,
-                          onFollow, onMessage, isFollowing, backButton, renderAvatar, renderAlbumCover }) {
+                          onFollow, onMessage, isFollowing, backButton, renderAvatar, renderAlbumCover, isPro = false }) {
   const headColor = accent || "#1F388A";
   const bg = pageBg || "#9fb3c8";
   // Box chrome (header strip, borders, stat strip) is tinted from the accent so
@@ -11001,7 +11043,7 @@ function ChannelProfile({ displayName, username, bio, isMobile, isOwn = true, ac
         <div style={{ flexShrink: 0 }}>{avWrap(isMobile ? 88 : 96)}</div>
         <div style={{ minWidth: 0, flex: 1, textAlign: "left" }}>
           <div style={{ fontSize: isMobile ? 20 : 18, fontWeight: 700, color: "#333", overflowWrap: "anywhere" }}>{displayName || username}</div>
-          <div><A style={{ fontSize: 12 }}>@{(username || "").toLowerCase()}</A></div>
+          <div><A style={{ fontSize: 12 }}>@{(username || "").toLowerCase()}</A><TierBadge isPro={isPro} color={headColor} /></div>
           {bio && <div style={{ fontStyle: "italic", color: "#666", fontSize: isMobile ? 13 : 12, marginTop: 4, overflowWrap: "anywhere" }}>{bio}</div>}
         </div>
       </div>
@@ -11174,7 +11216,7 @@ function ChannelProfile({ displayName, username, bio, isMobile, isOwn = true, ac
 function BubbleProfile({ displayName, username, bio, isMobile, accent, stats, albums, reviews, info, mixes, queued,
                          userId, isOwn = true, onRemoveFavorite, onAddFavorite, onDeleteReview, onOpenBadges,
                          onOpenSettings, onOpenAlbum, onOpenMix, onShowAllQueued, onShowAllReviews, onStatClick, onNeedAlbum, renderAvatar, renderAlbumCover,
-                         onFollow, onMessage, isFollowing, backButton }) {
+                         onFollow, onMessage, isFollowing, backButton, isPro = false }) {
   // Pull album details for any favorite/review/queued cover we don't have yet.
   React.useEffect(() => {
     if (!onNeedAlbum) return;
@@ -11427,7 +11469,7 @@ function BubbleProfile({ displayName, username, bio, isMobile, accent, stats, al
           </div>
           <div style={{ minWidth: 0, textAlign: "left" }}>
             <div style={{ fontSize: isMobile ? 28 : 40, fontWeight: 700, color: "#fff", letterSpacing: "-.02em", lineHeight: 1, textShadow: NAME_SH, overflowWrap: "anywhere" }}>{displayName || username}</div>
-            <div style={{ fontSize: isMobile ? 13 : 15, color: "#E6F3FC", textShadow: WHITE_SH, marginTop: 6 }}>@{(username || "").toLowerCase()}</div>
+            <div style={{ fontSize: isMobile ? 13 : 15, color: "#E6F3FC", textShadow: WHITE_SH, marginTop: 6 }}>@{(username || "").toLowerCase()}{isPro && <GlossyProBadge accent={accent} />}</div>
             {bio && <div style={{ ...pill, marginTop: 4, cursor: "default", padding: isMobile ? "3px 10px" : "5px 14px", fontSize: isMobile ? 12 : 14, whiteSpace: isMobile ? "nowrap" : "normal", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{bio}</div>}
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: isMobile ? "stretch" : "flex-end", gap: isMobile ? 8 : 10 }}>

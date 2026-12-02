@@ -16,6 +16,25 @@ const HAND_SQUARE = "M5.2 3.3 L7.5 3.3 L9.7 3.3 L12.0 3.3 L14.3 3.3 L16.5 2.5 L1
 const HAND_SQUARE_UNIT = HAND_SQUARE.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g,
   (_, x, y) => `${((+x + 3) / 106).toFixed(4)} ${((+y + 3) / 106).toFixed(4)}`);
 
+// Pixel-art "PRO" stamp for Pro members, in the profile's own colour (a 15x9
+// pixel grid drawn at 2x so the pixels stay crisp).
+function pixelInk(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim());
+  if (!m) return "#fff";
+  const n = parseInt(m[1], 16);
+  return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.62 ? "#000" : "#fff";
+}
+function PixelPro({ color }) {
+  const bg = color || "#d6006e";
+  return (
+    <svg aria-label="PRO" role="img" width="30" height="18" viewBox="0 0 15 9" shapeRendering="crispEdges" style={{ display: "inline-block", marginLeft: 8, verticalAlign: "middle" }}>
+      <path d="M0 0h15v1h-15zM0 1h1v1h-1zM14 1h1v1h-1zM0 2h1v1h-1zM14 2h1v1h-1zM0 3h1v1h-1zM14 3h1v1h-1zM0 4h1v1h-1zM14 4h1v1h-1zM0 5h1v1h-1zM14 5h1v1h-1zM0 6h1v1h-1zM14 6h1v1h-1zM0 7h1v1h-1zM14 7h1v1h-1zM0 8h15v1h-15z" fill="#000" />
+      <path d="M1 1h13v1h-13zM1 2h1v1h-1zM5 2h1v1h-1zM8 2h2v1h-2zM13 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1zM7 3h1v1h-1zM9 3h1v1h-1zM11 3h1v1h-1zM13 3h1v1h-1zM1 4h1v1h-1zM5 4h1v1h-1zM8 4h2v1h-2zM11 4h1v1h-1zM13 4h1v1h-1zM1 5h1v1h-1zM3 5h3v1h-3zM7 5h1v1h-1zM9 5h1v1h-1zM11 5h1v1h-1zM13 5h1v1h-1zM1 6h1v1h-1zM3 6h3v1h-3zM7 6h1v1h-1zM9 6h1v1h-1zM13 6h1v1h-1zM1 7h13v1h-13z" fill={bg} />
+      <path d="M2 2h3v1h-3zM6 2h2v1h-2zM10 2h3v1h-3zM2 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM8 3h1v1h-1zM10 3h1v1h-1zM12 3h1v1h-1zM2 4h3v1h-3zM6 4h2v1h-2zM10 4h1v1h-1zM12 4h1v1h-1zM2 5h1v1h-1zM6 5h1v1h-1zM8 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h3v1h-3z" fill={pixelInk(bg)} />
+    </svg>
+  );
+}
+
 // bevel helpers
 const raised = { border: "2px solid", borderColor: "#ffffff #404040 #404040 #ffffff", background: "#c0c0c0" };
 const sunken = { border: "2px solid", borderColor: "#404040 #ffffff #ffffff #404040", background: "#fff" };
@@ -40,7 +59,7 @@ export default function MSPaintProfile({
   stats, albums, reviews, isOwn, isMobile,
   initialDrawing, onSaveDrawing,
   onOpenSettings, onOpenAlbum, onOpenReview, onOpenUser,
-  renderAvatar, renderAlbumCover, backButton, onStatClick,
+  renderAvatar, renderAlbumCover, backButton, onStatClick, isPro = false,
 }) {
   const nameColor = accentColor || "#d6006e";
   const [tool, setTool] = useState("pencil");
@@ -335,7 +354,7 @@ export default function MSPaintProfile({
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: isMobile ? 40 : 52, color: nameColor, lineHeight: 1 }}>{displayName}</div>
-                    <div style={{ fontSize: 18, color: "#0000c0", marginTop: 4 }}>@{username}</div>
+                    <div style={{ fontSize: 18, color: "#0000c0", marginTop: 4 }}>@{username}{isPro && <PixelPro color={nameColor} />}</div>
                     {bio && <div style={{ display: "inline-block", marginTop: 10, background: "#fff8b0", border: "2px solid #000", padding: "4px 10px", fontSize: 16, color: "#000", boxShadow: "2px 2px 0 rgba(0,0,0,.3)" }}>{bio}</div>}
                   </div>
                   {isOwn && onOpenSettings && (
