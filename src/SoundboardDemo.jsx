@@ -1299,12 +1299,12 @@ function ProTag({ big = false, color, outline = false, inheritFont = false }) {
   const { BLUE, INK } = useTheme() || {}; // safe outside the theme provider too
   const bg = color || BLUE || "#1F388A";
   if (outline) {
-    // The brand's "pro": lowercase in a white box with a thin outline, in the
+    // The brand's "pro": lowercase in a transparent box with a thin outline, in the
     // accent colour it's shown with (near-black when that colour is too light
     // to read on white). On profiles it takes the theme's font.
     const ink = color ? (inkOn(color) === "#111" ? "#111" : color) : (INK || "#0A0A0A");
     return (
-      <span className={inheritFont ? undefined : "ui-sans"} style={{ display: "inline-block", fontSize: big ? 15 : 10.5, fontWeight: 700, letterSpacing: "0.02em", color: ink, background: "#fff", border: `1.5px solid ${ink}`, padding: big ? "1px 9px 3px" : "0 5px 1px", lineHeight: 1.2, flexShrink: 0 }}>pro</span>
+      <span className={inheritFont ? undefined : "ui-sans"} style={{ display: "inline-block", fontSize: big ? 15 : 10.5, fontWeight: 700, letterSpacing: "0.02em", color: ink, background: "transparent", border: `1.5px solid ${ink}`, padding: big ? "1px 9px 3px" : "0 5px 1px", lineHeight: 1.2, flexShrink: 0 }}>pro</span>
     );
   }
   return (
@@ -1852,6 +1852,7 @@ export default function SoundboardDemo() {
             town: data.user.town || null,
             country: data.user.country || null,
             mood: data.user.mood || null,
+            infoSkin: data.user.infoSkin || null,
             interests: data.user.interests || null,
           }));
         }
@@ -4148,6 +4149,8 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
     return (userTier === "beta" ? BETA_THEME_KEYS : FREE_THEME_KEYS).includes(key || "");
   }
   const customAccentAllowed = !proGating || userTier !== "free";
+  // New Pro-only extras (info box skins, extra moods): beta users don't get these free.
+  const proExtrasAllowed = !proGating || userTier === "pro";
 
   // bubble/channel draw on your OWN profile for the admin, for everyone once Pro
   // launches (the server only lets entitled users keep them), and while previewing.
@@ -5474,6 +5477,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 ["every profile theme", "terminal, netscape, bubble, channel, paint, and new ones as they come"],
                 ["any accent color", "pick any color you want, not just the presets"],
                 ["gif profile pictures", "your profile picture can move"],
+                ["custom info boxes", "four styles to customize the web2003 info boxes, along with extra and custom moods"],
                 ["a pro badge", "on your profile, so people know you support Noteblock"],
               ].map(([t, d], i) => (
                 <div key={t} style={{ display: "flex", gap: 12, padding: "13px 14px", borderTop: i ? `1px solid ${LINE}` : "none" }}>
@@ -6347,28 +6351,17 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               )}
 
               {user.profileTheme === "web2003" && (() => {
-                const MOOD_EMOTICONS = { chill: "8)", flirty: ";)", happy: ":)", angry: ">:(", sad: ":(", bored: "-_-", hyper: "^_^" };
+                const dash = <span className="is-empty" style={{ color: "#9aa" }}>—</span>;
                 const rows = [
                   { label: "Age", value: user.age },
                   { label: "Town", value: user.town },
                   { label: "Country", value: user.country },
                   { label: "Interests", value: user.interests },
-                ];
+                ].map((r) => ({ label: r.label, value: <span>{r.value || dash}</span> }));
+                rows.push({ label: "Mood", value: <span className="pf-mood-emoticon">{user.mood ? moodText(user.mood) : dash}</span> });
                 return (
                   <div style={{ display: "flex", gap: 28, alignItems: "flex-start", flexWrap: "wrap", marginTop: 20 }}>
-                    <div className="pf-infobox" style={{ maxWidth: 420, flex: "1 1 340px" }}>
-                      <div className="pf-infobox-head">{(user.displayName || user.username)}'s Info</div>
-                      {rows.map((r) => (
-                        <div className="pf-inforow" key={r.label}>
-                          <b>{r.label}</b>
-                          <span>{r.value || <span style={{ color: "#9aa" }}>—</span>}</span>
-                        </div>
-                      ))}
-                      <div className="pf-inforow">
-                        <b>Mood</b>
-                        <span className="pf-mood-emoticon">{user.mood ? (MOOD_EMOTICONS[user.mood] || "") : <span style={{ color: "#9aa" }}>—</span>}</span>
-                      </div>
-                    </div>
+                    <InfoSkinBox skin={user.infoSkin} accent={user.accentColor || BLUE} name={user.displayName || user.username} rows={rows} />
                     {viewedUserFavorites.length > 0 && (
                       <div className="pf-infobox" style={{ flex: "1 1 340px", minWidth: 300 }}>
                         <div className="pf-infobox-head">{(user.displayName || user.username)}'s Top 3 Albums</div>
@@ -7783,62 +7776,58 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             )}
 
             {profile.profileTheme === "web2003" && (() => {
-              const MOOD_EMOTICONS = { chill: "8)", flirty: ";)", happy: ":)", angry: ">:(", sad: ":(", bored: "-_-", hyper: "^_^" };
-              const MOODS = ["chill", "flirty", "happy", "angry", "sad", "bored", "hyper"];
-              const rows = [
+              const dash = <span className="is-empty" style={{ color: "#9aa" }}>—</span>;
+              const fields = [
                 { key: "age", label: "Age" },
                 { key: "town", label: "Town" },
                 { key: "country", label: "Country" },
                 { key: "interests", label: "Interests" },
               ];
               const startEditing = () => {
-                setInfoDrafts({ age: profile.age || "", town: profile.town || "", country: profile.country || "", interests: profile.interests || "", mood: profile.mood || "" });
+                setInfoDrafts({ age: profile.age || "", town: profile.town || "", country: profile.country || "", interests: profile.interests || "", mood: profile.mood || "", infoSkin: profile.infoSkin || "default" });
                 setInfoEditMode(true);
               };
               const saveAll = () => {
-                saveProfileField({ age: infoDrafts.age.trim(), town: infoDrafts.town.trim(), country: infoDrafts.country.trim(), interests: infoDrafts.interests.trim(), mood: infoDrafts.mood });
+                const patch = { age: infoDrafts.age.trim(), town: infoDrafts.town.trim(), country: infoDrafts.country.trim(), interests: infoDrafts.interests.trim(), mood: (infoDrafts.mood || "").replace(/\s+/g, " ").trim(), infoSkin: infoDrafts.infoSkin || "default" };
+                if (!proExtrasAllowed && ((patch.mood && !FREE_MOODS.includes(patch.mood)) || patch.infoSkin !== "default")) { flash("That's part of Noteblock Pro"); openPro(); return; }
+                saveProfileField(patch);
                 setInfoEditMode(false);
               };
+              const rows = fields.map((r) => ({
+                label: r.label,
+                value: infoEditMode
+                  ? <input className="pf-mood-select" value={infoDrafts[r.key]} onChange={(e) => setInfoDrafts((d) => ({ ...d, [r.key]: e.target.value }))} style={{ width: "90%" }} />
+                  : <span>{profile[r.key] || dash}</span>,
+              }));
+              rows.push({
+                label: "Mood",
+                value: infoEditMode ? (
+                  <MoodPicker value={infoDrafts.mood} allowed={proExtrasAllowed}
+                    onChange={(m) => setInfoDrafts((d) => ({ ...d, mood: m }))}
+                    onLocked={() => { flash("That mood is part of Noteblock Pro"); openPro(); }} />
+                ) : <span className="pf-mood-emoticon">{profile.mood ? moodText(profile.mood) : dash}</span>,
+              });
+              const skin = infoEditMode ? infoDrafts.infoSkin : profile.infoSkin;
               return (
                 <div style={{ display: "flex", gap: 28, alignItems: "flex-start", flexWrap: "wrap", marginTop: 20 }}>
-                <div className="pf-infobox" style={{ maxWidth: 420, flex: "1 1 340px" }}>
-                  <div className="pf-infobox-head" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                    <span>{profile.displayName}'s Info</span>
-                    {!infoEditMode && <Pencil size={13} color="#fff" strokeWidth={2} style={{ cursor: "pointer" }} onClick={startEditing} />}
-                  </div>
-                  {rows.map((r) => (
-                    <div className="pf-inforow" key={r.key}>
-                      <b>{r.label}</b>
-                      {infoEditMode ? (
-                        <input
-                          className="pf-mood-select"
-                          value={infoDrafts[r.key]}
-                          onChange={(e) => setInfoDrafts((d) => ({ ...d, [r.key]: e.target.value }))}
-                          style={{ width: "90%" }}
-                        />
-                      ) : (
-                        <span>{profile[r.key] || <span style={{ color: "#9aa" }}>—</span>}</span>
-                      )}
-                    </div>
-                  ))}
-                  <div className="pf-inforow">
-                    <b>Mood</b>
-                    {infoEditMode ? (
-                      <select className="pf-mood-select" value={infoDrafts.mood} onChange={(e) => setInfoDrafts((d) => ({ ...d, mood: e.target.value }))}>
-                        <option value="">—</option>
-                        {MOODS.map((m) => <option key={m} value={m}>{m}</option>)}
-                      </select>
-                    ) : (
-                      <span className="pf-mood-emoticon">{profile.mood ? (MOOD_EMOTICONS[profile.mood] || "") : <span style={{ color: "#9aa" }}>—</span>}</span>
-                    )}
-                  </div>
-                  {infoEditMode && (
-                    <div style={{ display: "flex", gap: 8, padding: "10px 12px", background: "#eef1f8" }}>
+                <InfoSkinBox
+                  skin={skin}
+                  accent={BLUE}
+                  name={profile.displayName}
+                  rows={rows}
+                  head={!infoEditMode ? <Pencil size={13} color="currentColor" strokeWidth={2} style={{ cursor: "pointer", flexShrink: 0 }} onClick={startEditing} /> : null}
+                  strip={infoEditMode ? (
+                    <InfoSkinStrip value={infoDrafts.infoSkin} allowed={proExtrasAllowed}
+                      onPick={(k) => setInfoDrafts((d) => ({ ...d, infoSkin: k }))}
+                      onLocked={() => { flash("Info box themes are part of Noteblock Pro"); openPro(); }} />
+                  ) : null}
+                  footer={infoEditMode ? (
+                    <div className="is-footer" style={{ display: "flex", gap: 8, padding: "10px 12px", background: "#eef1f8" }}>
                       <button className="pf-friendbtn" onClick={saveAll} style={{ cursor: "pointer" }}>save</button>
                       <button className="pf-friendbtn" onClick={() => setInfoEditMode(false)} style={{ cursor: "pointer" }}>cancel</button>
                     </div>
-                  )}
-                </div>
+                  ) : null}
+                />
                 <div className="pf-infobox" style={{ flex: "1 1 340px", minWidth: 300 }}>
                   <div className="pf-infobox-head">{profile.displayName}'s Top 3 Albums</div>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, padding: 12, background: "#eef1f8" }}>
@@ -10617,10 +10606,150 @@ function AlbumCommunitySection({ albumId, albumTab, setAlbumTab, openAlbum, revi
 // TermsScreen is used in two contexts:
 // - `inline=true`: rendered inside the main app (navigated to from footer)
 // - `inline=false/undefined`: full-page, rendered from AuthScreen
+// ---------------- web2003 info box: moods + Pro skins ----------------
+// Moods: the first seven are free; the rest are noteblock Pro (the server enforces it).
+const MOOD_EMOTICONS = {
+  chill: "8)", flirty: ";)", happy: ":)", angry: ">:(", sad: ":(", bored: "-_-", hyper: "^_^",
+  annoyed: "(¬_¬\")", silly: ":3", shocked: ":o", blush: "(,,>﹏<,,)", meh: ":p", joy: "٩(ˊᗜˋ*)و ♡",
+};
+const FREE_MOODS = ["chill", "flirty", "happy", "angry", "sad", "bored", "hyper"];
+const PRO_MOODS = ["annoyed", "silly", "shocked", "blush", "meh", "joy"];
+const INFO_SKINS = ["default", "menu", "hearts", "window", "sparkle"];
+const CUSTOM_MOOD_MAX = 40; // matches the server
+// A known mood shows its face; a Pro user's typed mood shows as written.
+function moodText(m) { return m ? (MOOD_EMOTICONS[m] || m) : ""; }
+
+// Mood dropdown for the info box editor. "custom…" lets Pro users type their own.
+function MoodPicker({ value, onChange, allowed, onLocked }) {
+  const [custom, setCustom] = useState(!!value && !MOOD_EMOTICONS[value]);
+  const pick = (m) => {
+    if (m === "__custom") { if (!allowed) return onLocked(); setCustom(true); onChange(MOOD_EMOTICONS[value] ? "" : value); return; }
+    if (m && !FREE_MOODS.includes(m) && !allowed) return onLocked();
+    setCustom(false); onChange(m);
+  };
+  const proLabel = allowed ? "" : "  · pro";
+  return (
+    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 6, alignItems: "center", maxWidth: "100%" }}>
+      <select className="pf-mood-select" value={custom ? "__custom" : (value || "")} onChange={(e) => pick(e.target.value)}>
+        <option value="">—</option>
+        {FREE_MOODS.map((m) => <option key={m} value={m}>{m}  {MOOD_EMOTICONS[m]}</option>)}
+        <optgroup label="noteblock pro">
+          {PRO_MOODS.map((m) => <option key={m} value={m}>{m}  {MOOD_EMOTICONS[m]}{proLabel}</option>)}
+          <option value="__custom">custom…{proLabel}</option>
+        </optgroup>
+      </select>
+      {custom && (
+        <input className="pf-mood-select" autoFocus value={value} maxLength={CUSTOM_MOOD_MAX} placeholder="type your mood"
+          onChange={(e) => onChange(e.target.value)} style={{ cursor: "text", width: 150, maxWidth: "100%" }} />
+      )}
+    </span>
+  );
+}
+
+// The skins derive every colour from one accent (see "Pro Info Skins Handoff.md").
+// Gradient accents use their first colour.
+function infoSkinVars(accent) {
+  const raw = String(accent || "");
+  const hex = (/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/i.exec(raw) || ["#1F388A"])[0];
+  const hsl = hexToHsl(hex) || { h: 225, s: 63, l: 33 };
+  const a2 = `hsl(${(hsl.h - 45 + 360) % 360} ${hsl.s}% ${hsl.l}%)`; // Sparkle's second colour
+  return { style: { "--a": hex, "--a2": a2 }, light: inkOn(hex.length === 4 ? "#" + hex.slice(1).split("").map((c) => c + c).join("") : hex) !== "#fff" };
+}
+
+// rows: [{ label, value }] where value is a node (text, an input, a select…).
+// head: extra node at the right of the title bar (edit pencil). strip/footer: edit-mode UI.
+function InfoSkinBox({ skin, accent, name, rows, head, strip, footer }) {
+  const s = INFO_SKINS.includes(skin) ? skin : "default";
+  if (s === "default") {
+    return (
+      <div className="pf-infobox" style={{ maxWidth: 420, flex: "1 1 340px" }}>
+        <div className="pf-infobox-head" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <span>{name}'s Info</span>{head}
+        </div>
+        {strip}
+        {rows.map((r) => (
+          <div className="pf-inforow" key={r.label}><b>{r.label}</b>{r.value}</div>
+        ))}
+        {footer}
+      </div>
+    );
+  }
+  const { style, light } = infoSkinVars(accent);
+  const cls = `info-skin info-skin-${s}${light ? " is-light" : ""}`;
+  const glyph = { menu: "♫", hearts: "♥", window: "♥", sparkle: "☆" }[s];
+  const badge = (
+    <span className="is-badge">
+      {s === "menu" && <span aria-hidden="true">♫ </span>}
+      {s === "hearts" && <span aria-hidden="true">♥ </span>}
+      pro
+      {s === "window" && <span aria-hidden="true"> ♥</span>}
+    </span>
+  );
+  const tools = <span className="is-tools">{head}{badge}</span>;
+  const rowEls = rows.map((r) => (
+    <div className="is-row" key={r.label}>
+      <b className="is-label">{s !== "menu" && <span aria-hidden="true">{glyph} </span>}{r.label}{s === "window" ? ":" : ""}</b>
+      <span className="is-value">{r.value}</span>
+    </div>
+  ));
+  return (
+    <div className={cls} style={{ ...style, maxWidth: 420, flex: "1 1 340px" }}>
+      {s === "menu" && (<>
+        <div className="is-head"><span className="is-title">{name}'s Info</span>{tools}</div>
+        {strip}
+        <div className="is-cols"><span>Field</span><span>Value</span></div>
+        {rowEls}
+      </>)}
+      {s === "hearts" && (<>
+        <div className="is-head"><span className="is-title">{name}'s Info</span>{tools}</div>
+        {strip}
+        <div className="is-screen">{rowEls}</div>
+      </>)}
+      {s === "window" && (<>
+        <div className="is-head">
+          <span className="is-dots" aria-hidden="true"><i /><i /><i /></span>
+          <span className="is-title">{name}'s Info</span>{tools}
+        </div>
+        {strip}
+        <div className="is-body">{rowEls}</div>
+      </>)}
+      {s === "sparkle" && (
+        <div className="is-inner">
+          <div className="is-head"><span className="is-title"><span aria-hidden="true">✧ </span>{name}'s info<span aria-hidden="true"> ✧</span></span>{tools}</div>
+          {strip}
+          {rowEls}
+        </div>
+      )}
+      {footer}
+    </div>
+  );
+}
+
+// Edit-mode strip under the title bar: pick a skin. The accent always comes
+// from the profile's main accent. Locked skins open the Pro page.
+function InfoSkinStrip({ value, onPick, allowed, onLocked }) {
+  return (
+    <div className="is-strip">
+      <span className="is-strip-label">theme</span>
+      <div className="is-tabs">
+        {INFO_SKINS.map((k) => {
+          const locked = !allowed && k !== "default";
+          return (
+            <button key={k} type="button" className={"is-tab" + ((value || "default") === k ? " on" : "") + (locked ? " locked" : "")}
+              onClick={() => (locked ? onLocked() : onPick(k))} title={locked ? "part of noteblock Pro" : undefined}>
+              {k}{locked && <span className="is-tab-pro">pro</span>}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // ---------------- bubble (Frutiger Aero) profile theme ----------------
 // Admin-only test theme. Its whole look derives from the user's accent colour
 // via aeroFromAccent() below — same accent picker as every other theme.
-const AERO_MOOD = { chill: "8)", flirty: ";)", happy: ":)", angry: ">:(", sad: ":(", bored: "-_-", hyper: "^_^" };
+const AERO_MOOD = MOOD_EMOTICONS;
 
 // Parse "#rrggbb" (or "#rgb") to {h,s,l} in degrees/percent, or null.
 function hexToHsl(hex) {
