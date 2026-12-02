@@ -5592,9 +5592,9 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             <div style={{ border: `1px solid ${LINE}`, marginBottom: 22 }}>
               {[
                 ["every profile theme", "terminal, netscape, bubble, channel, paint, and new ones as they come"],
+                ["custom page backgrounds", "any page color, or upload your own photo and place it how you like"],
                 ["any accent color", "pick any color you want, not just the presets"],
                 ["gif profile pictures", "your profile picture can move"],
-                ["custom page backgrounds", "any page color, or upload your own photo and place it how you like"],
                 ["custom moods", "extra moods for your web2003 info box, or type your own"],
                 ["a pro badge", "on your profile, so people know you support Noteblock"],
               ].map(([t, d], i) => (
