@@ -8,7 +8,7 @@ import { Capacitor } from "@capacitor/core";
 
 // RevenueCat's PUBLIC App Store SDK key (starts with "appl_"). It's meant to
 // ship inside the app. Empty = purchases unavailable, and the app says so.
-export const REVENUECAT_IOS_KEY = "";
+export const REVENUECAT_IOS_KEY = "appl_wkgWRweQJxkbNFVlJSWIGVilUYC";
 
 export function purchasesAvailable() {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "ios" && !!REVENUECAT_IOS_KEY;
@@ -63,7 +63,8 @@ export async function buyPro(pkg) {
 export async function restorePro() {
   const P = await rc();
   const { customerInfo } = await P.restorePurchases();
-  return !!(customerInfo && customerInfo.entitlements && customerInfo.entitlements.active && customerInfo.entitlements.active.pro);
+  const active = (customerInfo && customerInfo.entitlements && customerInfo.entitlements.active) || {};
+  return !!(active.noteblock_rate_review_music_pro || active.pro);
 }
 
 export async function logOutPurchases() {
