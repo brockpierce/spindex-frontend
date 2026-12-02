@@ -1295,9 +1295,18 @@ function inkOn(hex) {
 
 // The little "PRO" tag. Takes the accent colour it's shown in (the profile
 // owner's on profiles; yours elsewhere), so it never clashes with a theme.
-function ProTag({ big = false, color }) {
-  const { BLUE } = useTheme() || {}; // safe outside the theme provider too
+function ProTag({ big = false, color, outline = false, inheritFont = false }) {
+  const { BLUE, INK } = useTheme() || {}; // safe outside the theme provider too
   const bg = color || BLUE || "#1F388A";
+  if (outline) {
+    // The brand's "pro": lowercase in a white box with a thin outline, in the
+    // accent colour it's shown with (near-black when that colour is too light
+    // to read on white). On profiles it takes the theme's font.
+    const ink = color ? (inkOn(color) === "#111" ? "#111" : color) : (INK || "#0A0A0A");
+    return (
+      <span className={inheritFont ? undefined : "ui-sans"} style={{ display: "inline-block", fontSize: big ? 15 : 10.5, fontWeight: 700, letterSpacing: "0.02em", color: ink, background: "#fff", border: `1.5px solid ${ink}`, padding: big ? "1px 9px 3px" : "0 5px 1px", lineHeight: 1.2, flexShrink: 0 }}>pro</span>
+    );
+  }
   return (
     <span className="ui-sans" style={{ display: "inline-block", fontSize: big ? 12 : 9.5, fontWeight: 800, letterSpacing: "0.08em", color: inkOn(bg), background: bg, padding: big ? "3px 8px" : "2px 5px", lineHeight: 1.2, flexShrink: 0 }}>PRO</span>
   );
@@ -1325,7 +1334,7 @@ function GlossyProBadge({ accent }) {
 // Next to a profile's @handle: PRO for subscribers. Beta members get no
 // visible badge; their perk is just keeping the themes they had.
 function TierBadge({ isPro, color }) {
-  if (isPro) return <span style={{ marginLeft: 8, verticalAlign: "middle", display: "inline-flex" }}><ProTag color={color} /></span>;
+  if (isPro) return <span style={{ marginLeft: 8, verticalAlign: "middle", display: "inline-flex" }}><ProTag color={color} outline inheritFont /></span>;
   return null;
 }
 
@@ -3085,7 +3094,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                   {(proGating || isAdminUser) && (
                     <div onClick={openPro} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") openPro(); }}
                       style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", border: `1px solid ${BLUE}`, marginBottom: 20, cursor: "pointer" }}>
-                      <ProTag />
+                      <ProTag outline />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 14, fontWeight: 700, color: INK }}>{proStatus.isPro ? "You're Noteblock Pro" : "Noteblock Pro"}</div>
                         <div style={{ fontSize: 12, color: MUTE, marginTop: 2 }}>{proStatus.isPro ? "thanks for supporting Noteblock" : "every theme, any accent color, and a Pro badge"}</div>
@@ -3134,7 +3143,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                             aria-label="Pick a custom accent color"
                           />
                         </label>
-                        <span style={{ fontSize: 14, color: "#8a8a92", marginLeft: 4, display: "inline-flex", alignItems: "center", gap: 6 }}>custom{!customAccentAllowed && <ProTag />}</span>
+                        <span style={{ fontSize: 14, color: "#8a8a92", marginLeft: 4, display: "inline-flex", alignItems: "center", gap: 6 }}>custom{!customAccentAllowed && <ProTag outline />}</span>
                       </div>
                     </>
                     );
@@ -3194,9 +3203,11 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                               <div style={{ width: 16, height: 16, border: "2px solid #000", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center" }}>
                                 {sel && <div style={{ width: 8, height: 8, background: "#1F388A" }} />}
                               </div>
-                              <div style={{ fontSize: 14, fontWeight: 700, color: locked ? MUTE : INK, minWidth: 0, display: "flex", alignItems: "center", gap: 8 }}>
-                                {t.name}
-                                {locked && <ProTag />}
+                              <div style={{ fontSize: 14, fontWeight: 700, color: locked ? MUTE : INK, minWidth: 0, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                                <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+                                  <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>{t.name}{locked && <ProTag outline />}</span>
+                                  {t.sub && <span style={{ fontSize: 12, fontWeight: 400, color: MUTE, marginTop: 1 }}>{t.sub}</span>}
+                                </span>
                                 {locked && (
                                   <span
                                     role="button"
@@ -5442,10 +5453,10 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               <ChevronLeft size={14} /> back
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
-              <div style={{ fontSize: 26, fontWeight: 800, color: INK, letterSpacing: "-0.01em" }}>Noteblock</div>
-              <ProTag big />
+              <div style={{ fontSize: 26, fontWeight: 800, color: INK, letterSpacing: "-0.01em" }}>noteblock</div>
+              <ProTag big outline />
             </div>
-            <div style={{ fontSize: 14, color: MUTE, marginBottom: 22, lineHeight: 1.5 }}>make your profile yours.</div>
+            <div style={{ fontSize: 14, color: MUTE, marginBottom: 22, lineHeight: 1.5 }}>join the club.</div>
             <div style={{ border: `1px solid ${LINE}`, marginBottom: 22 }}>
               {[
                 ["every profile theme", "terminal, netscape, bubble, channel, paint, and new ones as they come"],
@@ -10650,13 +10661,13 @@ const FREE_THEME_KEYS = ["", "web2003"];
 const BETA_THEME_KEYS = ["", "web2003", "terminal", "geocities"];
 
 const THEME_ROWS = [
-  { key: "",          name: "default",  sub: "it's just classic",               strip: ["#FFFFFF", "#000000", "#1F388A", "#F5F5F5"] },
-  { key: "web2003",   name: "web2003",  sub: "the coolest early 2000s webpage",  strip: ["#1B2F55", "#9DB0D4", "#DEE5F2", "#E5E5E5"] },
-  { key: "terminal",  name: "terminal", sub: "keep it sleek",                    strip: ["#000000", "#3CFF5A", "#2BC444", "#1A1A1A"] },
-  { key: "geocities", name: "netscape", sub: "the coolest 90s website ever",     strip: ["#C0C0C0", "#000080", "#D4D0C8", "#808080"] },
-  { key: "bubble",    name: "bubble",   sub: "the webpage of the future",        strip: ["#8CC6EA", "#3A93D6", "#FFFFFF", "#7CC43A"], adminOnly: true },
-  { key: "channel",   name: "channel",  sub: "your 2007 profile page",           strip: ["#9FB3C8", "#C9D6E8", "#FFB400", "#1F388A"], adminOnly: true },
-  { key: "mspaint",   name: "paint",    sub: "draw your own page",               strip: ["#C0C0C0", "#000080", "#FFFFFF", "#FF0000"], adminOnly: true },
+  { key: "",          name: "default",  sub: "keep it classic",               strip: ["#FFFFFF", "#000000", "#1F388A", "#F5F5F5"] },
+  { key: "web2003",   name: "web2003",  sub: "your space, your way",  strip: ["#1B2F55", "#9DB0D4", "#DEE5F2", "#E5E5E5"] },
+  { key: "terminal",  name: "terminal", sub: "awaiting your input",                    strip: ["#000000", "#3CFF5A", "#2BC444", "#1A1A1A"] },
+  { key: "geocities", name: "netscape", sub: "sign my guestbook",     strip: ["#C0C0C0", "#000080", "#D4D0C8", "#808080"] },
+  { key: "bubble",    name: "bubble",   sub: "your frutiger aero webpage",        strip: ["#8CC6EA", "#3A93D6", "#FFFFFF", "#7CC43A"], adminOnly: true },
+  { key: "channel",   name: "channel",  sub: "the coolest blog online",           strip: ["#9FB3C8", "#C9D6E8", "#FFB400", "#1F388A"], adminOnly: true },
+  { key: "mspaint",   name: "paint",    sub: "your page as a canvas",               strip: ["#C0C0C0", "#000080", "#FFFFFF", "#FF0000"], adminOnly: true },
 ];
 // ---- Profile badges (Aero theme) --------------------------------------------
 // Category gradients for earned badges; locked badges use the gray gradient.
