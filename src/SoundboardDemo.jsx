@@ -511,9 +511,25 @@ const QOTD_SEASONAL = {
   "12-15": "What is the best winter album?",
 };
 
-// Hand-picked questions for specific days (YYYY-MM-DD, the day starting at
-// 6am Pacific). These win over everything else.
-const QOTD_SCHEDULE = {};
+// Hand-picked questions for the first days after QOTD launches, in order:
+// [0] is launch day, [1] the day after, and so on. They're tied to the launch
+// day (QOTD_LAUNCH_AT on the server), not to calendar dates, so they can't
+// lapse while the iOS update waits for review. After these run out, the bank
+// takes over in random order.
+const QOTD_FIRST_WEEK = [
+  "What album reminds you of your childhood?",
+  "What is your guilty pleasure album?",
+  "What’s your desert island album?",
+  "What is an overrated album?",
+  "What is a criminally underrated album?",
+  "What album is a red flag on someone's dating profile?",
+  "What album changed your brain chemistry?",
+  "What album would you play for a Victorian child?",
+];
+
+// Day 1 of QOTD_FIRST_WEEK (YYYY-MM-DD), from /api/qotd/status. Null until
+// the launch date is set; before launch the admin preview shows day 1.
+let QOTD_LAUNCH_DAY = null;
 
 // The question of the day changes at 6am Pacific. Returns that "question day"
 // as YYYY-MM-DD: before 6am it's still yesterday's question.
@@ -540,12 +556,20 @@ function qotdShuffled(cycle) {
   return order;
 }
 
+function qotdDayNum(ymd) {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+}
+
 function qotdForToday(now = new Date()) {
   const ymd = qotdDay(now);
-  if (QOTD_SCHEDULE[ymd]) return QOTD_SCHEDULE[ymd];
+  const dayNum = qotdDayNum(ymd);
+  if (QOTD_FIRST_WEEK.length) {
+    const idx = QOTD_LAUNCH_DAY ? dayNum - qotdDayNum(QOTD_LAUNCH_DAY) : 0;
+    if (idx <= 0) return QOTD_FIRST_WEEK[0];
+    if (idx < QOTD_FIRST_WEEK.length) return QOTD_FIRST_WEEK[idx];
+  }
   if (QOTD_SEASONAL[ymd.slice(5)]) return QOTD_SEASONAL[ymd.slice(5)];
-  const [y, m, d] = ymd.split("-").map(Number);
-  const dayNum = Math.floor(Date.UTC(y, m - 1, d) / 86400000);
   const n = QOTD_BANK.length;
   return QOTD_BANK[qotdShuffled(Math.floor(dayNum / n))[dayNum % n]];
 }
@@ -896,7 +920,7 @@ function activityTime(d) {
 function ActivityFeed({
   items, counts, filter, onFilter, loading, loadingMore,
   cursor, onLoadMore, isOwn, username, isMobile,
-  onOpenProfile, onOpenAlbum, onOpenThread,
+  onOpenProfile, onOpenAlbum, onOpenThread, showQotd,
 }) {
   const { BLUE, INK, MUTE, LINE } = useTheme();
 
@@ -905,7 +929,7 @@ function ActivityFeed({
     { key: "posts", label: "posts", count: counts.posts },
     { key: "likes", label: "likes", count: counts.likes },
     { key: "comments", label: "comments", count: counts.comments },
-    { key: "qotd", label: "qotd", count: counts.qotd },
+    ...(showQotd ? [{ key: "qotd", label: "qotd", count: counts.qotd }] : []),
   ];
 
   // Group into day buckets, preserving the order the server returned.
@@ -998,7 +1022,7 @@ function ActivityFeed({
       ) : items.length === 0 ? (
         <div style={{ fontSize: 13.5, color: MUTE, padding: "24px 0", lineHeight: 1.6 }}>
           {isOwn
-            ? "nothing here yet — reviews, posts, likes, comments and qotd answers you make will show up here."
+            ? `nothing here yet — reviews, posts, likes${showQotd ? ", comments and qotd answers" : " and comments"} you make will show up here.`
             : `@${(username || "").toLowerCase()} hasn't done anything public yet.`}
         </div>
       ) : (
@@ -3518,6 +3542,18 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   // noteblock Pro: the signed-in user's tier (from the server), and the
   // purchase screen's state. Nothing is locked until Pro launches (proLaunched).
   const [proStatus, setProStatus] = useState({ tier: "free", isPro: false, isBeta: false, proExpiresAt: null, proLaunched: false });
+  // QOTD is hidden until the server's QOTD_LAUNCH_AT passes (admin sees it early).
+  const [qotdVisible, setQotdVisible] = useState(false);
+  useEffect(() => {
+    apiFetch(`${BACKEND_URL}/api/qotd/status`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return;
+        QOTD_LAUNCH_DAY = d.launchDay || null;
+        setQotdVisible(!!d.visible);
+      })
+      .catch(() => {});
+  }, [authUser]);
   const [proPkg, setProPkg] = useState(null);
   const [proPkgError, setProPkgError] = useState(""); // why the price couldn't load
   const [proBusy, setProBusy] = useState("");
@@ -3748,7 +3784,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
     }
     else if (type === "dm" && ref) openConversationById(ref);
     else if (type === "album_added" && ref) openAlbum(ref);
-    else if (type === "qotd") { setView({ name: "home" }); setShowQotdModal(qotdForToday()); }
+    else if (type === "qotd") { setView({ name: "home" }); if (qotdVisible) setShowQotdModal(qotdForToday()); }
     else setView({ name: "notifications" });
   };
   useEffect(() => {
@@ -5034,7 +5070,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             <div onClick={() => setShowCreateSheet(false)} style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,0.3)" }}>
               <div onClick={(e) => e.stopPropagation()} className="ui-sans" style={{ position: "fixed", left: 12, right: 12, bottom: "calc(70px + env(safe-area-inset-bottom, 0px))", zIndex: 91, background: BG, border: `1px solid ${LINE}`, borderRadius: 0, overflow: "hidden", boxShadow: "0 6px 24px rgba(0,0,0,0.18)" }}>
                 {[
-                  { label: "QOTD", desc: "answer today's question", action: () => { setShowCreateSheet(false); setShowQotdModal(qotdForToday()); } },
+                  ...(qotdVisible ? [{ label: "QOTD", desc: "answer today's question", action: () => { setShowCreateSheet(false); setShowQotdModal(qotdForToday()); } }] : []),
                   { label: "write a thought", desc: "share what's on your mind", action: () => { setShowCreateSheet(false); setShowTextPostModal(true); } },
                   { label: "rate an album", desc: "post a review with a score", action: () => { setShowCreateSheet(false); setShowQuickReviewModal(true); } },
                   { label: "share a mix", desc: "feature a set of albums", action: () => { setShowCreateSheet(false); setShowShareMixModal(true); } },
@@ -5326,7 +5362,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                           <div onClick={() => setShowPlusMenu(false)} style={{ position: "fixed", inset: 0, zIndex: 30 }} />
                           <div className="ui-sans" style={{ position: "absolute", top: "calc(100% + 6px)", right: 0, zIndex: 40, background: BG, border: `1px solid ${LINE}`, borderRadius: 0, minWidth: 170, overflow: "hidden", boxShadow: "0 4px 14px rgba(0,0,0,0.1)" }}>
                             {[
-                              { label: "QOTD", desc: "answer today's question", action: () => { setShowPlusMenu(false); setShowQotdModal(qotdForToday()); } },
+                              ...(qotdVisible ? [{ label: "QOTD", desc: "answer today's question", action: () => { setShowPlusMenu(false); setShowQotdModal(qotdForToday()); } }] : []),
                               { label: "write a thought", desc: "share what's on your mind", action: () => { setShowPlusMenu(false); setShowTextPostModal(true); } },
                               { label: "rate an album", desc: "post a review with a score", action: () => { setShowPlusMenu(false); setShowQuickReviewModal(true); } },
 
@@ -6302,6 +6338,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               onOpenProfile={openUserProfile}
               onOpenAlbum={openAlbum}
               onOpenThread={(id) => openThread(id, view)}
+              showQotd={qotdVisible}
             />
           </div>
         )}
