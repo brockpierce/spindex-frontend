@@ -905,6 +905,7 @@ function ActivityFeed({
     { key: "posts", label: "posts", count: counts.posts },
     { key: "likes", label: "likes", count: counts.likes },
     { key: "comments", label: "comments", count: counts.comments },
+    { key: "qotd", label: "qotd", count: counts.qotd },
   ];
 
   // Group into day buckets, preserving the order the server returned.
@@ -955,7 +956,7 @@ function ActivityFeed({
   return (
     <div className="ui-sans" style={{ textAlign: "left" }}>
       {/* filter chips */}
-      <div style={{ display: "flex", gap: isMobile ? 5 : 8, flexWrap: isMobile ? "nowrap" : "wrap", marginBottom: isMobile ? 10 : 20 }}>
+      <div style={{ display: "flex", gap: isMobile ? 5 : 8, flexWrap: isMobile ? "nowrap" : "wrap", overflowX: isMobile ? "auto" : undefined, scrollbarWidth: "none", marginBottom: isMobile ? 10 : 20 }}>
         {chips.map((c) => {
           const active = filter === c.key;
           return (
@@ -997,7 +998,7 @@ function ActivityFeed({
       ) : items.length === 0 ? (
         <div style={{ fontSize: 13.5, color: MUTE, padding: "24px 0", lineHeight: 1.6 }}>
           {isOwn
-            ? "nothing here yet — reviews, posts, likes and comments you make will show up here."
+            ? "nothing here yet — reviews, posts, likes, comments and qotd answers you make will show up here."
             : `@${(username || "").toLowerCase()} hasn't done anything public yet.`}
         </div>
       ) : (
@@ -1028,6 +1029,25 @@ function ActivityFeed({
                         {it.text ? (
                           <div style={{ fontSize: 13.5, color: INK, marginTop: 4, lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{it.text}</div>
                         ) : null}
+                      </div>
+                      <div style={{ fontSize: 13, color: MUTE, flexShrink: 0 }}>{activityTime(it.date)}</div>
+                    </div>
+                  );
+                }
+
+                if (it.type === "qotd") {
+                  const url = it.coverArtUrl ? it.coverArtUrl.replace("http://", "https://") : null;
+                  return (
+                    <div key={`qotd-${it.id}`} onClick={() => { if (it.albumId && onOpenAlbum) onOpenAlbum(it.albumId); }} style={{ display: "flex", gap: 12, alignItems: "center", padding: "14px 0", borderTop: `1px solid #ededea`, cursor: "pointer" }}>
+                      <div style={{ width: 44, height: 44, flexShrink: 0, background: url ? "transparent" : "#eee", overflow: "hidden" }}>
+                        {url ? <img src={url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : null}
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 12.5, color: MUTE, lineHeight: 1.45 }}>{it.questionText}</div>
+                        <div style={{ fontSize: 14, color: INK, lineHeight: 1.45, marginTop: 2 }}>
+                          <span style={linkStyle}>{it.albumTitle || "an album"}</span>
+                          {it.albumArtist ? <span style={{ color: MUTE }}>{` by ${it.albumArtist}`}</span> : null}
+                        </div>
                       </div>
                       <div style={{ fontSize: 13, color: MUTE, flexShrink: 0 }}>{activityTime(it.date)}</div>
                     </div>
@@ -3468,7 +3488,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   // Trying on a locked theme: { theme, restore } while previewing, else null.
   // Applied to the local profile only; never saved.
   const [themePreview, setThemePreview] = useState(null);
-  const [activityCounts, setActivityCounts] = useState({ posts: 0, likes: 0, comments: 0 });
+  const [activityCounts, setActivityCounts] = useState({ posts: 0, likes: 0, comments: 0, qotd: 0 });
   const [activityFilter, setActivityFilter] = useState("reviews");
   const [activityCursor, setActivityCursor] = useState(null);
   const [activityLoading, setActivityLoading] = useState(false);
@@ -3692,6 +3712,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
     }
     else if (type === "dm" && ref) openConversationById(ref);
     else if (type === "album_added" && ref) openAlbum(ref);
+    else if (type === "qotd") { setView({ name: "home" }); setShowQotdModal(qotdForToday()); }
     else setView({ name: "notifications" });
   };
   useEffect(() => {
