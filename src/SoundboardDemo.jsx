@@ -11270,9 +11270,10 @@ function ListenedByFriends({ albumId, onOpenProfile }) {
   const [loading, setLoading] = React.useState(true);
   React.useEffect(() => {
     if (!albumId) return;
-    apiFetch(BACKEND_URL + "/api/reviews/album/" + albumId)
+    // Reviewers (with scores) and people who only marked it listened.
+    apiFetch(BACKEND_URL + "/api/albums/" + albumId + "/listeners")
       .then((r) => r.json())
-      .then((data) => { if (data.reviews) setEntries(data.reviews.map((r) => ({ username: r.username, rating: r.rating }))); })
+      .then((data) => { if (data.listeners) setEntries(data.listeners); })
       .catch(() => {}).finally(() => setLoading(false));
   }, [albumId]);
   return (
@@ -11287,7 +11288,9 @@ function ListenedByFriends({ albumId, onOpenProfile }) {
           {entries.map((e) => (
             <div key={e.username} onClick={() => onOpenProfile && onOpenProfile(e.username)} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, cursor: onOpenProfile ? "pointer" : "default" }}>
               <Avatar username={e.username} size={42} />
-              <span className="ui-sans" style={{ fontSize: 12, fontWeight: 700, color: BLUE }}>{e.rating}/10</span>
+              {e.rating != null
+                ? <span className="ui-sans" style={{ fontSize: 12, fontWeight: 700, color: BLUE }}>{e.rating}/10</span>
+                : <span className="ui-sans" style={{ fontSize: 11, color: MUTE }}>listened</span>}
             </div>
           ))}
         </div>
