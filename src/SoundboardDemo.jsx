@@ -1445,19 +1445,62 @@ function useVerifiedType(username) {
   }, []);
   return username ? verifiedMap[String(username).toLowerCase()] || null : null;
 }
+const VERIFIED_INFO = {
+  verified: { title: "verified account", body: "noteblock has confirmed this account is the real person, brand, or organization it says it is." },
+  artist: { title: "verified artist", body: "noteblock has confirmed this is the official account of the artist." },
+  staff: { title: "noteblock staff", body: "this person works on noteblock." },
+};
+function SealIcon({ fill, size }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" style={{ display: "block" }}>
+      <rect x="5" y="5" width="22" height="22" fill={fill} />
+      <rect x="5" y="5" width="22" height="22" fill={fill} transform="rotate(45 16 16)" />
+      <path d="M10.5 16.5 L14.5 20 L21.5 12" fill="none" stroke="#FFFFFF" strokeWidth={size <= 18 ? 3.2 : 2.8} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+// Tapping the seal explains it. The popup is portalled to <body> so it isn't
+// clipped by the row it sits in; every click inside stops propagation because
+// React bubbles portal events through the tree, and the seal usually sits
+// inside something clickable (a post card, a profile link).
 function VerifiedBadge({ username, size = 18, gap = 8 }) {
   const type = useVerifiedType(username);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
   if (!type || !VERIFIED_FILL[type]) return null;
   const px = Math.max(14, size);
   const fill = VERIFIED_FILL[type];
+  const info = VERIFIED_INFO[type];
+  const stop = (e) => { e.stopPropagation(); };
   return (
-    <svg width={px} height={px} viewBox="0 0 32 32" role="img" aria-label={VERIFIED_LABEL[type]}
-      style={{ display: "inline-block", verticalAlign: "middle", flex: "none", marginLeft: gap, position: "relative", top: -1 }}>
-      <title>{VERIFIED_LABEL[type]}</title>
-      <rect x="5" y="5" width="22" height="22" fill={fill} />
-      <rect x="5" y="5" width="22" height="22" fill={fill} transform="rotate(45 16 16)" />
-      <path d="M10.5 16.5 L14.5 20 L21.5 12" fill="none" stroke="#FFFFFF" strokeWidth={px <= 18 ? 3.2 : 2.8} strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <>
+      <span role="button" tabIndex={0} aria-label={VERIFIED_LABEL[type]} title={VERIFIED_LABEL[type]}
+        onClick={(e) => { e.stopPropagation(); e.preventDefault(); setOpen(true); }}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); e.preventDefault(); setOpen(true); } }}
+        style={{ display: "inline-block", verticalAlign: "middle", flex: "none", marginLeft: gap, position: "relative", top: -1, cursor: "pointer", lineHeight: 0 }}>
+        <SealIcon fill={fill} size={px} />
+      </span>
+      {open && createPortal(
+        <div onClick={(e) => { stop(e); setOpen(false); }} onMouseDown={stop}
+          style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,0.45)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
+          <div role="dialog" aria-modal="true" aria-label={info.title} onClick={stop} className="ui-sans"
+            style={{ background: "#fff", color: "#111", width: "100%", maxWidth: 320, padding: "26px 24px 20px", textAlign: "center", border: "1px solid #E3E3E3", boxShadow: "0 10px 30px rgba(0,0,0,0.18)" }}>
+            <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}><SealIcon fill={fill} size={48} /></div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: fill === "#000000" ? "#111" : fill }}>{info.title}</div>
+            {username && <div style={{ fontSize: 13, color: "#777", marginTop: 4 }}>@{String(username).toLowerCase()}</div>}
+            <div style={{ fontSize: 14, color: "#333", lineHeight: 1.5, marginTop: 12 }}>{info.body}</div>
+            <button onClick={(e) => { stop(e); setOpen(false); }} autoFocus
+              style={{ marginTop: 18, width: "100%", padding: "10px 0", background: "#1F388A", color: "#fff", border: "none", fontSize: 14, fontFamily: "inherit", cursor: "pointer" }}>got it</button>
+          </div>
+        </div>,
+        document.body
+      )}
+    </>
   );
 }
 
