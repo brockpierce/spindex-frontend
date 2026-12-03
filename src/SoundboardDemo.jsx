@@ -5447,7 +5447,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                         <div onClick={() => openUserProfile(u.username)} style={{ display: "flex", alignItems: "center", gap: 12, flex: 1, cursor: "pointer" }}>
                           <Avatar username={u.username} size={32} />
                           <div className="ui-sans">
-                            <div style={{ fontSize: 13.5, fontWeight: 400 }}>{u.displayName}</div>
+                            <div style={{ fontSize: 13.5, fontWeight: 400 }}>{u.displayName}<VerifiedBadge username={u.username} size={15} gap={5} /></div>
                             <div style={{ fontSize: 11.5, color: MUTE }}>@{(u.username || "").toLowerCase()}</div>
                           </div>
                         </div>
@@ -10580,7 +10580,7 @@ function MentionInput({ value, onChange, placeholder, className, style, rows = 4
           {mentionResults.map((u) => (
             <div key={u.username} onMouseDown={(e) => { e.preventDefault(); insertMention(u.username); }} className="ui-sans" style={{ padding: "8px 12px", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontSize: 13 }} onMouseEnter={(e) => e.currentTarget.style.background = LINE} onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
               <Avatar username={u.username} size={20} />
-              <div><div style={{ fontWeight: 600 }}>{u.displayName}</div><div style={{ fontSize: 11, color: MUTE }}>@{(u.username || "").toLowerCase()}</div></div>
+              <div><div style={{ fontWeight: 600 }}>{u.displayName}<VerifiedBadge username={u.username} size={14} gap={4} /></div><div style={{ fontSize: 11, color: MUTE }}>@{(u.username || "").toLowerCase()}</div></div>
             </div>
           ))}
         </div>
@@ -10664,7 +10664,7 @@ function CommentInput({ placeholder, onSubmit, currentUsername, initialValue = "
           {mentionResults.map((u) => (
             <div key={u.username} onClick={() => insertMention(u.username)} className="ui-sans" style={{ padding: "8px 12px", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontSize: 13 }} onMouseEnter={(e) => e.currentTarget.style.background = LINE} onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
               <Avatar username={u.username} size={20} />
-              <div><div style={{ fontWeight: 600 }}>{u.displayName}</div><div style={{ fontSize: 11, color: MUTE }}>@{(u.username || "").toLowerCase()}</div></div>
+              <div><div style={{ fontWeight: 600 }}>{u.displayName}<VerifiedBadge username={u.username} size={14} gap={4} /></div><div style={{ fontSize: 11, color: MUTE }}>@{(u.username || "").toLowerCase()}</div></div>
             </div>
           ))}
         </div>
@@ -11286,7 +11286,7 @@ function SendToSheet({ share, meId, onClose, onSent }) {
               <div key={u.username} onClick={() => toggle(u.username)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 2px", cursor: "pointer", borderBottom: `1px solid ${LINE}` }}>
                 <Avatar username={u.username} size={32} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: INK }}>@{u.username.toLowerCase()}</div>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: INK }}>@{u.username.toLowerCase()}<VerifiedBadge username={u.username} size={15} gap={5} /></div>
                   {u.displayName && u.displayName !== u.username && <div style={{ fontSize: 12, color: MUTE, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.displayName}</div>}
                 </div>
                 <div style={{ width: 20, height: 20, border: `1.5px solid ${on ? BLUE : LINE}`, background: on ? BLUE : "transparent", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -12887,7 +12887,7 @@ function FollowListModal({ kind, userId, username, onClose, onVisitProfile, foll
                 <Avatar username={u.username} size={42} />
               </div>
               <div style={{ minWidth: 0, flex: 1, textAlign: "left" }}>
-                <div className="ui-sans" style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.3, color: INK, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left" }}>{u.displayName || u.username}</div>
+                <div className="ui-sans" style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.3, color: INK, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left" }}>{u.displayName || u.username}<VerifiedBadge username={u.username} size={15} gap={5} /></div>
                 <div className="ui-sans" style={{ fontSize: 12.5, color: MUTE, lineHeight: 1.3, marginTop: 1, textAlign: "left" }}>@{(u.username || "").toLowerCase()}</div>
               </div>
               {(u.isSelf || u.username === currentUsername)
