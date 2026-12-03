@@ -3866,6 +3866,10 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   const [dmUnreadCount, setDmUnreadCount] = useState(0);
   const [activeConversation, setActiveConversation] = useState(null);
   const [conversationMessages, setConversationMessages] = useState([]);
+  const [dmHasMore, setDmHasMore] = useState(false);     // older messages exist above
+  const [dmLoadingOlder, setDmLoadingOlder] = useState(false);
+  const dmScrollRef = useRef(null);
+  const dmStickBottom = useRef(true);                     // keep the thread pinned to the newest message
   const [dmInput, setDmInput] = useState("");
   const [threadReview, setThreadReview] = useState(null);
   const [lightboxSrc, setLightboxSrc] = useState(null); // full-screen post image
@@ -4033,11 +4037,35 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   function openConversation(conv) {
     setActiveConversation(conv);
     setConversationMessages([]);
+    setDmHasMore(false);
+    dmStickBottom.current = true;
     setView({ name: "dmThread", convId: conv.id });
     apiFetch(BACKEND_URL + "/api/messages/conversations/" + conv.id)
       .then((r) => r.json())
-      .then((data) => { if (data.messages) setConversationMessages(data.messages); })
+      .then((data) => { if (data.messages) { setConversationMessages(data.messages); setDmHasMore(!!data.hasMore); } })
       .catch(() => {});
+  }
+  // Older messages, prepended above what's loaded (keeps your scroll position).
+  function loadOlderMessages(convId) {
+    const first = conversationMessages.find((m) => !String(m.id).startsWith("tmp"));
+    if (!first || dmLoadingOlder) return;
+    setDmLoadingOlder(true);
+    const el = dmScrollRef.current;
+    const fromBottom = el ? el.scrollHeight - el.scrollTop : 0;
+    apiFetch(BACKEND_URL + "/api/messages/conversations/" + convId + "?before=" + encodeURIComponent(new Date(first.createdAt).toISOString()))
+      .then((r) => r.json())
+      .then((data) => {
+        if (!data.messages) return;
+        dmStickBottom.current = false;
+        setConversationMessages((prev) => {
+          const have = new Set(prev.map((m) => m.id));
+          return [...data.messages.filter((m) => !have.has(m.id)), ...prev];
+        });
+        setDmHasMore(!!data.hasMore);
+        requestAnimationFrame(() => { if (el) el.scrollTop = el.scrollHeight - fromBottom; });
+      })
+      .catch(() => {})
+      .finally(() => setDmLoadingOlder(false));
   }
 
   // Open a conversation by id (from a DM push): load the list to get the
@@ -4070,6 +4098,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   function sendDM(convId, text) {
     if (!text.trim()) return;
     const tempMsg = { id: "tmp" + Date.now(), text: text.trim(), senderUsername: profile.username, createdAt: new Date().toISOString(), isOwn: true };
+    dmStickBottom.current = true;
     setConversationMessages((prev) => [...prev, tempMsg]);
     setDmInput("");
     apiJson(BACKEND_URL + "/api/messages/conversations/" + convId, {
@@ -4099,12 +4128,26 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
         .then((r) => r.json())
         .then((data) => {
           if (!data.messages) return;
-          setConversationMessages((prev) => [...data.messages, ...prev.filter((m) => String(m.id).startsWith("tmp"))]);
+          // The poll returns the newest page; keep any older pages already loaded above it.
+          const firstNew = data.messages[0] ? new Date(data.messages[0].createdAt).getTime() : Infinity;
+          setConversationMessages((prev) => [
+            ...prev.filter((m) => !String(m.id).startsWith("tmp") && new Date(m.createdAt).getTime() < firstNew),
+            ...data.messages,
+            ...prev.filter((m) => String(m.id).startsWith("tmp")),
+          ]);
         })
         .catch(() => {});
     }, 8000);
     return () => clearInterval(timer);
   }, [view.name, view.convId]);
+
+  // Keep an open thread at the newest message (on open, on send, and when a
+  // reply arrives), unless you've scrolled up to read older ones.
+  const lastDmId = conversationMessages.length ? conversationMessages[conversationMessages.length - 1].id : null;
+  useLayoutEffect(() => {
+    const el = dmScrollRef.current;
+    if (el && dmStickBottom.current) el.scrollTop = el.scrollHeight;
+  }, [lastDmId, view.name]);
 
   function openActivity(username, userId, isOwn) {
     setActivityFilter("reviews");
@@ -6347,7 +6390,15 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                   <div style={{ fontWeight: 600, fontSize: 15, color: INK }}>@{(other && other.username || "").toLowerCase()}</div>
                 </div>
               </div>
-              <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 8, paddingBottom: 16 }}>
+              <div ref={dmScrollRef}
+                onScroll={(e) => { const el = e.currentTarget; dmStickBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}
+                style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 8, paddingBottom: 16 }}>
+                {dmHasMore && (
+                  <button className="ui-sans" onClick={() => loadOlderMessages(activeConversation.id)} disabled={dmLoadingOlder}
+                    style={{ alignSelf: "center", background: "none", border: "1px solid " + LINE, color: MUTE, fontSize: 12.5, padding: "6px 12px", cursor: "pointer", marginBottom: 4 }}>
+                    {dmLoadingOlder ? "loading…" : "load earlier messages"}
+                  </button>
+                )}
                 {conversationMessages.length === 0 && <div className="ui-sans" style={{ color: MUTE, fontSize: 13.5, textAlign: "center", padding: "40px 0" }}>say hi!</div>}
                 {conversationMessages.map((msg, i, arr) => {
                   // Show a time separator before the first message and whenever
