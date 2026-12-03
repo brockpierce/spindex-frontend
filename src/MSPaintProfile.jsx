@@ -449,9 +449,11 @@ export default function MSPaintProfile({
                   {(reviews || []).map((r, i) => (
                     <div key={i} style={{ background: "#f4f4f4", border: "2px solid #808080", padding: 12, pointerEvents: "auto", cursor: "pointer" }} onClick={() => onOpenReview && onOpenReview(r)}>
                       <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                        <div onClick={(e) => { if (onOpenAlbum && r.albumId) { e.stopPropagation(); onOpenAlbum(r.albumId); } }} style={{ flexShrink: 0 }}>
                         <HandFrame variant={i + 1} stroke={2.5} style={{ width: 84, height: 84, flexShrink: 0 }}>
                           {r.renderCover ? r.renderCover(84) : (r.src ? <img src={r.src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <div style={{ width: "100%", height: "100%", background: "#0a3a8a" }} />)}
                         </HandFrame>
+                        </div>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 22, color: nameColor }}>{r.score}/10</div>
                           <div style={{ fontSize: 16, color: "#000", fontWeight: 700 }}>{r.albumTitle}</div>
