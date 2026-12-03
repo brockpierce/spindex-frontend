@@ -9485,111 +9485,222 @@ function loadNoteblockLogo(color) {
   });
 }
 
-function generateShareCardBlob({ kind, album, username, rating, reviewText, questionText, accentColor }) {
+// Instagram-story share cards (1080 × 1920), per the share-card handoff:
+// a review card (big cover, score) and a question-of-the-day card (question
+// up top, the answer in a bordered row). Both use noteblock blue, not the
+// person's accent colour, so shared cards look the same for everyone.
+const SHARE_BLUE = "#1F388A";
+const SHARE_FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+
+function shareFont(weight, size) { return `${weight} ${size}px ${SHARE_FONT}`; }
+
+// Width of text with letter spacing (px) applied between characters.
+function trackedWidth(ctx, text, track) {
+  if (!track) return ctx.measureText(text).width;
+  let w = 0;
+  for (const ch of text) w += ctx.measureText(ch).width + track;
+  return w - track;
+}
+
+// Draw one line centred on cx, vertically centred on cy, with optional tracking.
+function drawLineCentered(ctx, text, cx, cy, track = 0) {
+  ctx.textBaseline = "middle";
+  if (!track) { ctx.textAlign = "center"; ctx.fillText(text, cx, cy); return; }
+  ctx.textAlign = "left";
+  let x = cx - trackedWidth(ctx, text, track) / 2;
+  for (const ch of text) { ctx.fillText(ch, x, cy); x += ctx.measureText(ch).width + track; }
+}
+
+// Greedy word wrap into at most maxLines lines; the last line gets an ellipsis if cut.
+function wrapLines(ctx, text, maxWidth, track = 0, maxLines = 99) {
+  const words = String(text || "").split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = "";
+  for (const word of words) {
+    const test = line ? line + " " + word : word;
+    if (line && trackedWidth(ctx, test, track) > maxWidth) { lines.push(line); line = word; }
+    else line = test;
+  }
+  if (line) lines.push(line);
+  if (lines.length > maxLines) {
+    const kept = lines.slice(0, maxLines);
+    let last = kept[maxLines - 1] + "…";
+    while (last.length > 1 && trackedWidth(ctx, last, track) > maxWidth) last = last.slice(0, -2) + "…";
+    kept[maxLines - 1] = last;
+    return kept;
+  }
+  return lines.length ? lines : [""];
+}
+
+// Like CSS text-wrap: balance — same number of lines as a greedy wrap, but
+// with the narrowest width that still fits, so the lines come out even.
+function wrapBalanced(ctx, text, maxWidth, track = 0) {
+  const n = wrapLines(ctx, text, maxWidth, track).length;
+  if (n <= 1) return wrapLines(ctx, text, maxWidth, track);
+  let lo = maxWidth / n, hi = maxWidth;
+  for (let i = 0; i < 20; i++) {
+    const mid = (lo + hi) / 2;
+    if (wrapLines(ctx, text, mid, track).length <= n) hi = mid; else lo = mid;
+  }
+  return wrapLines(ctx, text, hi, track);
+}
+
+function generateShareCardBlob({ kind, album, username, rating, questionText }) {
   return new Promise((resolve) => {
-    const W = 1080, H = 1350; // 4:5, the safe aspect ratio for both feed and Stories crops
+    const W = 1080, H = 1920;
+    const PAD_TOP = 220, PAD_BOTTOM = 70;
+    const LOGO_W = 180;
     const canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext("2d");
+    const user = `@${(username || "").toLowerCase()}`;
+    const artistYear = (album.artist || album.artistName || "") + (album.year || album.releaseYear ? ` · ${album.year || album.releaseYear}` : "");
 
-    const coverSize = 620;
-    const coverX = (W - coverSize) / 2;
-    const coverY = 215;
-    const radius = 36;
+    // Cover art in a rounded square, or a blue headphone placeholder.
+    function drawCover(img, x, y, size, r) {
+      ctx.save();
+      roundRect(ctx, x, y, size, size, r);
+      ctx.clip();
+      if (img) {
+        ctx.drawImage(img, x, y, size, size);
+      } else {
+        ctx.fillStyle = SHARE_BLUE;
+        ctx.fillRect(x, y, size, size);
+        const k = size / 620, cx = x + size / 2, cy = y + size / 2;
+        ctx.strokeStyle = "#FFFFFF"; ctx.fillStyle = "#FFFFFF";
+        ctx.lineWidth = 26 * k; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.arc(cx, cy - 30 * k, 130 * k, Math.PI, 0, false); ctx.stroke();
+        roundRect(ctx, cx - 160 * k, cy + 40 * k, 60 * k, 110 * k, 28 * k); ctx.fill();
+        roundRect(ctx, cx + 100 * k, cy + 40 * k, 60 * k, 110 * k, 28 * k); ctx.fill();
+      }
+      ctx.restore();
+    }
 
-    function drawCard(logoImg) {
-      // Background
+    function drawCard(cover, logoImg) {
       ctx.fillStyle = "#FFFFFF";
       ctx.fillRect(0, 0, W, H);
 
-      // noteblock mark, centred in the band above the cover (which starts
-      // at y 180). Real logo when it loaded, drawn paths as a fallback.
+      // Logo, 180 wide, at the top padding.
+      let logoBottom;
       if (logoImg && logoImg.width) {
-        const markW = 135;
-        const markH = markW * (logoImg.height / logoImg.width);
-        ctx.drawImage(logoImg, (W - markW) / 2, 42, markW, markH);
+        const h = LOGO_W * (logoImg.height / logoImg.width);
+        ctx.drawImage(logoImg, (W - LOGO_W) / 2, PAD_TOP, LOGO_W, h);
+        logoBottom = PAD_TOP + h;
       } else {
-        // 0.7 scale puts the drawn fallback at the same ~135px width.
-        drawNoteblockMark(ctx, W / 2, 42, 0.7, accentColor);
+        drawNoteblockMark(ctx, W / 2, PAD_TOP, LOGO_W / 193, SHARE_BLUE);
+        logoBottom = PAD_TOP + 150;
       }
 
-      // Album cover block (real image or placeholder)
-      if (album._img) {
-        // Clip to rounded rect then draw image
-        ctx.save();
-        roundRect(ctx, coverX, coverY, coverSize, coverSize, radius);
-        ctx.clip();
-        ctx.drawImage(album._img, coverX, coverY, coverSize, coverSize);
-        ctx.restore();
-      } else {
-        // Placeholder: solid accent square + headphone mark
-        ctx.fillStyle = accentColor;
-        roundRect(ctx, coverX, coverY, coverSize, coverSize, radius);
-        ctx.fill();
-        ctx.strokeStyle = "#FFFFFF";
-        ctx.lineWidth = 26;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        const cx = coverX + coverSize / 2, cy = coverY + coverSize / 2;
-        ctx.arc(cx, cy - 30, 130, Math.PI, 0, false);
-        ctx.stroke();
-        ctx.fillStyle = "#FFFFFF";
-        roundRect(ctx, cx - 160, cy + 40, 60, 110, 28); ctx.fill();
-        roundRect(ctx, cx + 100, cy + 40, 60, 110, 28); ctx.fill();
-      }
+      // Footer: two lines, pinned to the bottom padding.
+      const f1 = 36, f2 = 30, lh = 1.15;
+      const f2Mid = H - PAD_BOTTOM - (f2 * lh) / 2;
+      const f1Mid = f2Mid - (f2 * lh) / 2 - 10 - (f1 * lh) / 2;
+      const footerTop = f1Mid - (f1 * lh) / 2;
+      ctx.fillStyle = SHARE_BLUE;
+      ctx.font = shareFont(700, f1);
+      drawLineCentered(ctx, "noteblock: rate & review music", W / 2, f1Mid);
+      ctx.font = shareFont(300, f2);
+      drawLineCentered(ctx, "download now for iOS", W / 2, f2Mid);
 
-      // Album title / artist
-      ctx.fillStyle = "#0A0A0A";
-      ctx.textAlign = "center";
-      ctx.font = "700 52px Arial, sans-serif";
-      wrapText(ctx, album.title || "Unknown Album", W / 2, coverY + coverSize + 90, 880, 58);
-      ctx.font = "400 36px Arial, sans-serif";
-      ctx.fillStyle = "#7A7A7A";
-      ctx.fillText((album.artist || album.artistName || "") + (album.year || album.releaseYear ? ` · ${album.year || album.releaseYear}` : ""), W / 2, coverY + coverSize + 155);
+      // Content: each block is { h, draw(top) }, stacked with gaps, and the
+      // whole stack is centred between the logo and the footer.
+      const blocks = [];
+      const textBlock = (lines, size, weight, color, lineH, track = 0) => ({
+        h: lines.length * size * lineH,
+        draw: (top) => {
+          ctx.font = shareFont(weight, size);
+          ctx.fillStyle = color;
+          lines.forEach((l, i) => drawLineCentered(ctx, l, W / 2, top + (i + 0.5) * size * lineH, track));
+        },
+      });
+      const gap = (g) => ({ h: g, draw: () => {} });
 
-      // Rating or question label — big and prominent
       if (kind === "qotd") {
-        ctx.font = "700 32px Arial, sans-serif";
-        ctx.fillStyle = accentColor;
-        wrapText(ctx, `"${questionText}"`, W / 2, coverY + coverSize + 230, 800, 42);
+        const CW = W - 96 * 2;
+        ctx.font = shareFont(700, 88);
+        const qLines = wrapBalanced(ctx, questionText || "", CW, -0.02 * 88).slice(0, 4);
+        blocks.push(textBlock(["QUESTION OF THE DAY"], 30, 700, SHARE_BLUE, 1.15, 0.14 * 30));
+        blocks.push(gap(32));
+        blocks.push(textBlock(qLines, 88, 700, "#000000", 1.08, -0.02 * 88));
+        blocks.push(gap(96));
+
+        // Answer card: art on the left, title + artist·year on the right.
+        const P = 36, ART = 260, G = 36;
+        const textW = CW - P * 2 - ART - G;
+        ctx.font = shareFont(700, 50);
+        const tLines = wrapLines(ctx, album.title || "Unknown Album", textW, -0.02 * 50, 2);
+        ctx.font = shareFont(400, 34);
+        const aLines = wrapLines(ctx, artistYear, textW, 0, 1);
+        const textH = tLines.length * 50 * 1.15 + 14 + 34 * 1.15;
+        const cardH = P * 2 + Math.max(ART, textH);
+        blocks.push({
+          h: cardH,
+          draw: (top) => {
+            const x = 96;
+            ctx.strokeStyle = "#E3E3E3";
+            ctx.lineWidth = 2; // 1px in the handoff's half-scale mock
+            roundRect(ctx, x + 1, top + 1, CW - 2, cardH - 2, 32);
+            ctx.stroke();
+            drawCover(cover, x + P, top + (cardH - ART) / 2, ART, 18);
+            let y = top + (cardH - textH) / 2;
+            const tx = x + P + ART + G;
+            ctx.textAlign = "left";
+            ctx.textBaseline = "middle";
+            ctx.font = shareFont(700, 50);
+            ctx.fillStyle = "#000000";
+            tLines.forEach((l) => {
+              const midY = y + (50 * 1.15) / 2;
+              let cx = tx;
+              for (const ch of l) { ctx.fillText(ch, cx, midY); cx += ctx.measureText(ch).width - 0.02 * 50; }
+              y += 50 * 1.15;
+            });
+            y += 14;
+            ctx.font = shareFont(400, 34);
+            ctx.fillStyle = "#8E8E8E";
+            ctx.fillText(aLines[0], tx, y + (34 * 1.15) / 2);
+          },
+        });
+        blocks.push(gap(40));
+        blocks.push(textBlock([`answer by ${user}`], 36, 400, "#5C5C5C", 1.15));
       } else {
-        ctx.font = "700 96px Arial, sans-serif";
-        ctx.fillStyle = accentColor;
-        ctx.fillText(`${rating}/10`, W / 2, coverY + coverSize + 270);
-        ctx.font = "400 32px Arial, sans-serif";
-        ctx.fillStyle = "#7A7A7A";
-        ctx.fillText(`review by @${(username || "").toLowerCase()}`, W / 2, coverY + coverSize + 330);
+        const ART = 780;
+        blocks.push({ h: ART, draw: (top) => drawCover(cover, (W - ART) / 2, top, ART, 32) });
+        blocks.push(gap(64));
+        ctx.font = shareFont(700, 68);
+        blocks.push(textBlock(wrapLines(ctx, album.title || "Unknown Album", 940, -0.02 * 68, 2), 68, 700, "#000000", 1.15, -0.02 * 68));
+        blocks.push(gap(20));
+        ctx.font = shareFont(400, 40);
+        blocks.push(textBlock(wrapLines(ctx, artistYear, 940, 0, 1), 40, 400, "#8E8E8E", 1.15));
+        blocks.push(gap(32));
+        blocks.push(textBlock([`${rating}/10`], 120, 700, SHARE_BLUE, 1));
+        blocks.push(gap(24));
+        blocks.push(textBlock([`review by ${user}`], 36, 400, "#5C5C5C", 1.15));
       }
 
-      // Footer
-      ctx.textAlign = "center";
-      ctx.font = "700 36px Arial, sans-serif";
-      ctx.fillStyle = accentColor;
-      ctx.fillText("www.mynoteblock.com", W / 2, H - 70);
+      const total = blocks.reduce((sum, bl) => sum + bl.h, 0);
+      let top = logoBottom + Math.max(0, (footerTop - logoBottom - total) / 2);
+      blocks.forEach((bl) => { bl.draw(top); top += bl.h; });
 
       canvas.toBlob((blob) => resolve(blob), "image/png");
     }
 
-    // Cover art and logo load in parallel; draw once both have settled.
-    // Neither rejects — both resolve null on failure — so the card always
-    // renders even if one asset is missing.
-    const coverUrl = album && album.coverArtUrl && album.coverArtUrl !== "none"
-      ? album.coverArtUrl : null;
-
+    // Cover art and logo load in parallel; neither rejects, so the card
+    // always renders even if one is missing.
+    const coverUrl = album && album.coverArtUrl && album.coverArtUrl !== "none" ? album.coverArtUrl : null;
     const coverPromise = new Promise((res) => {
       if (!coverUrl) { res(null); return; }
       const img = new Image();
       img.crossOrigin = "anonymous";
       img.onload = () => res(img);
       img.onerror = () => res(null);
-      img.src = coverUrl;
+      img.src = coverUrl.replace("http://", "https://");
     });
+    const fontsReady = document.fonts && document.fonts.load
+      ? Promise.all([document.fonts.load(shareFont(700, 40)), document.fonts.load(shareFont(300, 30))]).catch(() => {})
+      : Promise.resolve();
 
-    Promise.all([coverPromise, loadNoteblockLogo(accentColor)]).then(([cover, logo]) => {
-      album._img = cover;
-      drawCard(logo);
-    });
+    Promise.all([coverPromise, loadNoteblockLogo(SHARE_BLUE), fontsReady]).then(([cover, logo]) => drawCard(cover, logo));
   });
 }
 
@@ -9652,9 +9763,9 @@ function ShareButton({ kind, album, username, rating, reviewText, questionText }
   async function handleShare() {
     setBusy(true);
     try {
-      const blob = await generateShareCardBlob({ kind, album, username, rating, reviewText, questionText, accentColor: BLUE });
-      const file = new File([blob], "spindex-share.png", { type: "image/png" });
-      const shareData = { files: [file], title: "Spindex", text: kind === "qotd" ? questionText : `${album.title} — ${rating}/10` };
+      const blob = await generateShareCardBlob({ kind, album: album || {}, username, rating, questionText });
+      const file = new File([blob], "noteblock-share.png", { type: "image/png" });
+      const shareData = { files: [file], title: "noteblock", text: kind === "qotd" ? questionText : `${album.title} — ${rating}/10` };
 
       if (navigator.canShare && navigator.canShare(shareData)) {
         await navigator.share(shareData);
@@ -9663,7 +9774,7 @@ function ShareButton({ kind, album, username, rating, reviewText, questionText }
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "spindex-share.png";
+        a.download = "noteblock-share.png";
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -13233,3 +13344,4 @@ function AuthScreen({ backendUrl, onAuthed, embedded, initialMode }) {
     </div>
   );
 }
+
