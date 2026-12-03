@@ -4027,6 +4027,8 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   const [tagResultAlbums, setTagResultAlbums] = useState([]);
   // Public mixes holding an album with the open tag (from /api/tags/:tag/mixes).
   const [tagResultMixes, setTagResultMixes] = useState([]);
+  // How many of those to show; starts at the top 3, "show more" adds more.
+  const [tagMixesShown, setTagMixesShown] = useState(3);
   // The open "send to…" sheet: { type: "album"|"mix", id, title, subtitle, cover }.
   const [sendSheet, setSendSheet] = useState(null);
   const [tagResultLoading, setTagResultLoading] = useState(false);
@@ -4969,6 +4971,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   useEffect(() => {
     if (view.name !== "tagResults" || !view.tag) return;
     setTagResultMixes([]);
+    setTagMixesShown(3);
     const tagForMixes = view.tag;
     apiFetch(`${BACKEND_URL}/api/tags/${encodeURIComponent(tagForMixes)}/mixes`)
       .then((r) => (r.ok ? r.json() : { mixes: [] }))
@@ -7131,7 +7134,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 <div style={{ marginBottom: 32 }}>
                   <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.05em", color: MUTE, marginBottom: 14 }}>album mixes</div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                    {matchedAlbum.map((m) => (
+                    {matchedAlbum.slice(0, tagMixesShown).map((m) => (
                       <div
                         key={m.id}
                         onClick={() => setView({ name: "albumMixDetail", id: m.id, mix: m, from: { name: "tagResults", tag } })}
@@ -7152,6 +7155,17 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                       </div>
                     ))}
                   </div>
+                  {matchedAlbum.length > tagMixesShown && (
+                    <div style={{ display: "flex", justifyContent: "center", marginTop: 16 }}>
+                      <button
+                        onClick={() => setTagMixesShown((n) => n + 6)}
+                        className="ui-sans"
+                        style={{ fontFamily: "inherit", fontSize: 12.5, padding: "9px 20px", borderRadius: 0, cursor: "pointer", background: "transparent", color: INK, border: `1px solid ${INK}` }}
+                      >
+                        show more mixes ({matchedAlbum.length - tagMixesShown} more)
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
