@@ -6784,7 +6784,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               </div>
               <div style={{ display: "flex", alignItems: isMobile ? "center" : "stretch", justifyContent: "space-between", gap: isMobile ? 18 : 24, paddingBottom: 22, borderBottom: `1px solid ${INK}` }}>
                 <div style={{ display: "flex", alignItems: "center", gap: isMobile ? 18 : 24, flex: 1, minWidth: 0 }}>
-                  <Avatar username={user.username} size={isMobile ? 88 : 120} />
+                  <Avatar username={user.username} size={isMobile ? 88 : 120} className={user.profileTheme ? "pf-avatar" : undefined} />
                   <div className="ui-sans" style={{ textAlign: "left", minWidth: 0 }}>
                     <div className="pf-name" style={user.profileTheme ? { textAlign: "left", ...terminalNameSize(user.profileTheme, user.displayName || user.username, isMobile) } : { fontSize: isMobile ? 24 : 30, fontWeight: 700, lineHeight: 1.15, letterSpacing: "-0.01em", textAlign: "left" }}>{user.displayName || user.username}{user.profileTheme === "terminal" && <span className="pf-cursor" style={{ marginLeft: 6 }}></span>}</div>
                     <div className="pf-handle" style={user.profileTheme ? { textAlign: "left", marginTop: 3 } : { fontSize: isMobile ? 14 : 16, color: MUTE, marginTop: 3, textAlign: "left" }}>@{(user.username || "").toLowerCase()}<TierBadge isPro={user.isPro} color={user.accentColor || undefined} /></div>
@@ -11242,7 +11242,9 @@ function DmShareCard({ attachment, isOwn, onOpenAlbum, onOpenMix }) {
   );
 }
 
-function Avatar({ username, size = 30 }) {
+// className "pf-avatar" hands the shape and border to the profile theme's CSS
+// (square ridge frame on web2003, etc.) instead of the default circle.
+function Avatar({ username, size = 30, className }) {
   const { BLUE } = useTheme();
   const avatarCtx = React.useContext(AvatarContext);
   const initial = (username || "?").replace(/^[._]+/, "").charAt(0).toUpperCase();
@@ -11259,7 +11261,8 @@ function Avatar({ username, size = 30 }) {
       <img
         src={avatarUrl}
         alt={username}
-        style={{ width: size, height: size, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }}
+        className={className}
+        style={{ width: size, height: size, borderRadius: className ? undefined : "50%", objectFit: "cover", flexShrink: 0 }}
       />
     );
   }
@@ -11267,11 +11270,11 @@ function Avatar({ username, size = 30 }) {
   return (
     <div
       style={{
-        width: size, height: size, borderRadius: "50%", background: BLUE, color: "#fff",
+        width: size, height: size, borderRadius: className ? undefined : "50%", background: BLUE, color: "#fff",
         display: "flex", alignItems: "center", justifyContent: "center",
         fontSize: size * 0.42, fontWeight: 400, flexShrink: 0,
       }}
-      className="ui-sans"
+      className={className ? `ui-sans ${className}` : "ui-sans"}
     >
       {initial}
     </div>
