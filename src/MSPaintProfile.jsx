@@ -97,7 +97,7 @@ export default function MSPaintProfile({
   stats, albums, reviews, isOwn, isMobile,
   initialDrawing, onSaveDrawing,
   onOpenSettings, onOpenAlbum, onOpenReview, onOpenUser,
-  renderAvatar, renderAlbumCover, backButton, onStatClick, isPro = false,
+  renderAvatar, renderAlbumCover, backButton, onStatClick, isPro = false, nameBadge = null,
   mixes = [], queued = [], onOpenMix, onShowAllReviews, onShowAllQueued, onNeedAlbum,
 }) {
   const nameColor = accentColor || "#d6006e";
@@ -407,7 +407,7 @@ export default function MSPaintProfile({
                     </div>
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: isMobile ? 40 : 52, color: nameColor, lineHeight: 1 }}>{displayName}</div>
+                    <div style={{ fontSize: isMobile ? 40 : 52, color: nameColor, lineHeight: 1 }}>{displayName}{nameBadge}</div>
                     <div style={{ fontSize: 18, color: "#0000c0", marginTop: 4 }}>@{username}{isPro && <PixelPro color={nameColor} />}</div>
                     {bio && <div style={{ display: "inline-block", marginTop: 10, background: "#fff8b0", border: "2px solid #000", padding: "4px 10px", fontSize: 16, color: "#000", boxShadow: "2px 2px 0 rgba(0,0,0,.3)" }}>{bio}</div>}
                   </div>

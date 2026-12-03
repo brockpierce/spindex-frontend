@@ -1411,6 +1411,56 @@ function GlossyProBadge({ accent }) {
 
 // Next to a profile's @handle: PRO for subscribers. Beta members get no
 // visible badge; their perk is just keeping the themes they had.
+// ---------------- Verification seal ----------------
+// Eight-point seal with a check, drawn after a display name or @handle. The
+// list of badged accounts is tiny, so it's loaded once from
+// /api/users/verified and looked up by username wherever a name is drawn.
+const VERIFIED_FILL = { verified: "#1F388A", artist: "#000000", staff: "#313C6A" };
+const VERIFIED_LABEL = { verified: "Verified account", artist: "Verified artist", staff: "noteblock staff" };
+let verifiedMap = {};
+let verifiedState = "idle"; // idle | loading | done
+const verifiedSubs = new Set();
+function loadVerified() {
+  if (verifiedState !== "idle") return;
+  verifiedState = "loading";
+  fetch(`${BACKEND_URL}/api/users/verified`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      verifiedState = "done";
+      if (d && d.verified) {
+        const m = {};
+        Object.keys(d.verified).forEach((k) => { m[k.toLowerCase()] = d.verified[k]; });
+        verifiedMap = m;
+        verifiedSubs.forEach((f) => f());
+      }
+    })
+    .catch(() => { verifiedState = "idle"; });
+}
+function useVerifiedType(username) {
+  const [, tick] = React.useReducer((x) => x + 1, 0);
+  React.useEffect(() => {
+    verifiedSubs.add(tick);
+    loadVerified();
+    return () => { verifiedSubs.delete(tick); };
+  }, []);
+  return username ? verifiedMap[String(username).toLowerCase()] || null : null;
+}
+function VerifiedBadge({ username, size = 18, gap = 8 }) {
+  const type = useVerifiedType(username);
+  if (!type || !VERIFIED_FILL[type]) return null;
+  const px = Math.max(14, size);
+  const fill = VERIFIED_FILL[type];
+  return (
+    <svg width={px} height={px} viewBox="0 0 32 32" role="img" aria-label={VERIFIED_LABEL[type]}
+      style={{ display: "inline-block", verticalAlign: "middle", flex: "none", marginLeft: gap, position: "relative", top: -1 }}>
+      <title>{VERIFIED_LABEL[type]}</title>
+      <rect x="5" y="5" width="22" height="22" fill={fill} />
+      <rect x="5" y="5" width="22" height="22" fill={fill} transform="rotate(45 16 16)" />
+      <path d="M10.5 16.5 L14.5 20 L21.5 12" fill="none" stroke="#FFFFFF" strokeWidth={px <= 18 ? 3.2 : 2.8} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function TierBadge({ isPro, color }) {
   if (isPro) return <span style={{ marginLeft: 8, verticalAlign: "middle", display: "inline-flex" }}><ProTag color={color} outline inheritFont /></span>;
   return null;
@@ -5472,7 +5522,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                           <div key={i} style={{ border: "1px solid " + LINE, borderRadius: 0, padding: "14px 16px" }}>
                             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
                               <Avatar username={c.username} size={26} />
-                              <span className="ui-sans" style={{ fontSize: 13, fontWeight: 600, cursor: "pointer" }} onClick={() => openUserProfile(c.username)}>@{(c.username || "").toLowerCase()}</span>
+                              <span className="ui-sans" style={{ fontSize: 13, fontWeight: 600, cursor: "pointer" }} onClick={() => openUserProfile(c.username)}>@{(c.username || "").toLowerCase()}</span><VerifiedBadge username={c.username} size={15} gap={-4} />
                               <span className="ui-sans" style={{ fontSize: 11, color: MUTE, marginLeft: "auto" }}>{relativeDate(c.date)}</span>
                               {c.username === profile.username ? (
                                 <button onClick={(e) => { e.stopPropagation(); apiJson(BACKEND_URL + "/api/mix-shares/" + c.id, { method: "DELETE" }).then(() => { setMixSharePosts((prev) => prev.filter((p) => p.id !== c.id)); setPublicFeedItems((prev) => prev.filter((p) => p.id !== c.id)); }).catch((err) => flash(`Couldn't delete: ${err.message}`)); }} style={{ background: "transparent", border: "none", padding: 2, cursor: "pointer", color: MUTE, display: "flex", alignItems: "center" }}><X size={14} /></button>
@@ -5532,7 +5582,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                                 <Avatar username={c.username} size={26} />
-                                <span className="ui-sans" style={{ fontSize: 15, fontWeight: 700, color: "#16181c", cursor: "pointer" }} onClick={() => openUserProfile(c.username)}>@{(c.username || "").toLowerCase()}</span>
+                                <span className="ui-sans" style={{ fontSize: 15, fontWeight: 700, color: "#16181c", cursor: "pointer" }} onClick={() => openUserProfile(c.username)}>@{(c.username || "").toLowerCase()}</span><VerifiedBadge username={c.username} size={15} gap={-4} />
                               </div>
                               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                                 <span className="ui-sans" style={{ fontSize: 14, fontWeight: 400, color: "#9aa0a8" }}>{relativeDate(c.date)}</span>
@@ -5572,7 +5622,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                           <div key={i} style={{ border: `1px solid ${LINE}`, borderRadius: 0, padding: "14px 16px" }}>
                             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
                               <Avatar username={c.username} size={26} />
-                              <span className="ui-sans" style={{ fontSize: 13, fontWeight: 600, cursor: "pointer" }} onClick={() => openUserProfile(c.username)}>@{(c.username || "").toLowerCase()}</span>
+                              <span className="ui-sans" style={{ fontSize: 13, fontWeight: 600, cursor: "pointer" }} onClick={() => openUserProfile(c.username)}>@{(c.username || "").toLowerCase()}</span><VerifiedBadge username={c.username} size={15} gap={-4} />
                               <span className="ui-sans" style={{ fontSize: 11, color: MUTE, marginLeft: "auto" }}>{relativeDate(c.date)}</span>
                               {c.username === profile.username ? (
                                 <button
@@ -5634,7 +5684,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                           <div key={i} style={{ border: `1px solid ${LINE}`, borderRadius: 0, padding: "14px 16px" }}>
                             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
                               <Avatar username={c.username} size={26} />
-                              <span className="ui-sans" style={{ fontSize: 13, fontWeight: 600, cursor: "pointer" }} onClick={() => openUserProfile(c.username)}>@{(c.username || "").toLowerCase()}</span>
+                              <span className="ui-sans" style={{ fontSize: 13, fontWeight: 600, cursor: "pointer" }} onClick={() => openUserProfile(c.username)}>@{(c.username || "").toLowerCase()}</span><VerifiedBadge username={c.username} size={15} gap={-4} />
                               <span className="ui-sans" style={{ fontSize: 11, color: MUTE, marginLeft: "auto" }}>{relativeDate(c.date)}</span>
                               {c.id && (c.username === profile.username ? (
                                 <button
@@ -5696,7 +5746,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                         <div key={i} style={{ border: `1px solid ${LINE}`, borderRadius: 0, padding: "14px 16px" }}>
                           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
                             <Avatar username={c.username} size={26} />
-                            <span className="ui-sans" style={{ fontSize: 13, fontWeight: 600, cursor: "pointer" }} onClick={() => openUserProfile(c.username)}>@{(c.username || "").toLowerCase()}</span>
+                            <span className="ui-sans" style={{ fontSize: 13, fontWeight: 600, cursor: "pointer" }} onClick={() => openUserProfile(c.username)}>@{(c.username || "").toLowerCase()}</span><VerifiedBadge username={c.username} size={15} gap={-4} />
                             {c.isRelisten && <span className="ui-sans" title="re-listen" style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", whiteSpace: "nowrap", color: BLUE, border: `1px solid ${BLUE}`, borderRadius: 999, padding: "1px 7px" }}>↻ re-listen</span>}
                             <span className="ui-sans" style={{ fontSize: 11, color: MUTE, marginLeft: "auto" }}>{relativeDate(c.date)}</span>
                             {c.username === profile.username ? (
@@ -6251,7 +6301,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               <div style={{ border: "1px solid " + LINE, borderRadius: 0, padding: "14px 16px", marginBottom: 4 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
                   <div onClick={() => openUserProfile(rev.username)} style={{ cursor: "pointer", display: "flex" }}><Avatar username={rev.username} size={26} /></div>
-                  <span className="ui-sans" style={{ fontSize: 13, fontWeight: 600, cursor: "pointer" }} onClick={() => openUserProfile(rev.username)}>@{(rev.username || "").toLowerCase()}</span>
+                  <span className="ui-sans" style={{ fontSize: 13, fontWeight: 600, cursor: "pointer" }} onClick={() => openUserProfile(rev.username)}>@{(rev.username || "").toLowerCase()}</span><VerifiedBadge username={rev.username} size={15} gap={-4} />
                   <button title="Share" onClick={async () => { const r = await nativeShare({ title: "noteblock", text: `@${(rev.username || "").toLowerCase()} on noteblock`, url: "https://mynoteblock.com" }); if (r === "copied") flash("Link copied"); }} style={{ marginLeft: "auto", background: "none", border: "none", cursor: "pointer", color: MUTE, padding: 0, display: "inline-flex", alignItems: "center" }}><Send size={14} strokeWidth={1.8} /></button>
                   <span className="ui-sans" style={{ fontSize: 11, color: MUTE, marginLeft: 10 }}>{relativeDate(rev.date)}</span>
                   {rev.itemType === "qotd" && rev.username === profile.username && (
@@ -6738,6 +6788,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
           if (user.profileTheme === "mspaint") {
             return (
               <MSPaintProfile
+                nameBadge={<VerifiedBadge username={user.username} size={isMobile ? 26 : 34} gap={10} />}
                 isPro={!!user.isPro}
                 displayName={user.displayName || user.username}
                 username={user.username}
@@ -6786,7 +6837,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 <div style={{ display: "flex", alignItems: "center", gap: isMobile ? 18 : 24, flex: 1, minWidth: 0 }}>
                   <Avatar username={user.username} size={isMobile ? 88 : 120} className={user.profileTheme ? "pf-avatar" : undefined} />
                   <div className="ui-sans" style={{ textAlign: "left", minWidth: 0 }}>
-                    <div className="pf-name" style={user.profileTheme ? { textAlign: "left", ...terminalNameSize(user.profileTheme, user.displayName || user.username, isMobile) } : { fontSize: isMobile ? 24 : 30, fontWeight: 700, lineHeight: 1.15, letterSpacing: "-0.01em", textAlign: "left" }}>{user.displayName || user.username}{user.profileTheme === "terminal" && <span className="pf-cursor" style={{ marginLeft: 6 }}></span>}</div>
+                    <div className="pf-name" style={user.profileTheme ? { textAlign: "left", ...terminalNameSize(user.profileTheme, user.displayName || user.username, isMobile) } : { fontSize: isMobile ? 24 : 30, fontWeight: 700, lineHeight: 1.15, letterSpacing: "-0.01em", textAlign: "left" }}>{user.displayName || user.username}<VerifiedBadge username={user.username} size={isMobile ? 20 : 24} gap={10} />{user.profileTheme === "terminal" && <span className="pf-cursor" style={{ marginLeft: 6 }}></span>}</div>
                     <div className="pf-handle" style={user.profileTheme ? { textAlign: "left", marginTop: 3 } : { fontSize: isMobile ? 14 : 16, color: MUTE, marginTop: 3, textAlign: "left" }}>@{(user.username || "").toLowerCase()}<TierBadge isPro={user.isPro} color={user.accentColor || undefined} /></div>
                     {user.bio && <div className="pf-tagline" style={user.profileTheme === "web2003" ? { marginTop: 10, maxWidth: 480, textAlign: "left", fontStyle: "italic", fontWeight: 700 } : user.profileTheme ? { marginTop: 10, maxWidth: 480, textAlign: "left" } : { fontSize: isMobile ? 14 : 15, color: MUTE, marginTop: 10, maxWidth: 480, lineHeight: 1.5, textAlign: "left" }}>{user.profileTheme === "web2003" ? `"${user.bio}"` : (!isMobile && user.bio.length > 30 ? user.bio.slice(0, 30) + "…" : user.bio)}</div>}
                     {user.profileTheme === "web2003" && (
@@ -6901,7 +6952,10 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 </div>
               )}
 
-              <div style={{ marginTop: 30 }}>
+              {isAnnounceAccount(user.username) && (
+                <AnnouncementPosts username={user.username} centered={isMobile || user.profileTheme === "geocities"} onOpen={(p) => openThread(p.id)} onOpenProfile={openUserProfile} onExpand={setLightboxSrc} />
+              )}
+              <div style={{ marginTop: 30, display: isAnnounceAccount(user.username) ? "none" : undefined }}>
                 <div style={{ fontSize: 14, textTransform: "uppercase", letterSpacing: "0.05em", color: INK, marginBottom: 14, textAlign: isMobile || user.profileTheme === "geocities" ? "center" : "left", fontWeight: 400 }} className="ui-sans">reviews</div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                   {(showAllUserReviews ? userReviews : userReviews.slice(0, 3)).map((r, i) => {
@@ -8128,6 +8182,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
 
         {view.name === "profile" && profile.profileTheme === "mspaint" && (
           <MSPaintProfile
+            nameBadge={<VerifiedBadge username={profile.username} size={isMobile ? 26 : 34} gap={10} />}
             isPro={proStatus.isPro}
             displayName={profile.displayName}
             username={profile.username}
@@ -8267,7 +8322,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                   </div>
                 )}
                 <div className="ui-sans" style={{ textAlign: "left", minWidth: 0, display: "flex", flexDirection: "column", gap: profile.profileTheme ? 0 : 6, lineHeight: profile.profileTheme ? 1.1 : "inherit" }}>
-                  <div className="pf-name" style={profile.profileTheme ? { textAlign: "left", ...terminalNameSize(profile.profileTheme, profile.displayName, isMobile) } : { fontSize: isMobile ? 24 : 30, fontWeight: 400, lineHeight: 1.15, letterSpacing: "-0.01em", textAlign: "left" }}>{profile.displayName}{profile.profileTheme === "terminal" && <span className="pf-cursor" style={{ marginLeft: 6 }}></span>}</div>
+                  <div className="pf-name" style={profile.profileTheme ? { textAlign: "left", ...terminalNameSize(profile.profileTheme, profile.displayName, isMobile) } : { fontSize: isMobile ? 24 : 30, fontWeight: 400, lineHeight: 1.15, letterSpacing: "-0.01em", textAlign: "left" }}>{profile.displayName}<VerifiedBadge username={profile.username} size={isMobile ? 20 : 24} gap={10} />{profile.profileTheme === "terminal" && <span className="pf-cursor" style={{ marginLeft: 6 }}></span>}</div>
                   <div className="pf-handle" style={profile.profileTheme ? { textAlign: "left" } : { fontSize: isMobile ? 14 : 16, color: MUTE, textAlign: "left" }}>@{(profile.username || "").toLowerCase()}<TierBadge isPro={proStatus.isPro} color={BLUE} /></div>
                   {profile.bio && <div className="pf-tagline" style={profile.profileTheme === "web2003" ? { maxWidth: 480, textAlign: "left", fontStyle: "italic", fontWeight: 700 } : profile.profileTheme ? { maxWidth: 480, textAlign: "left" } : { fontSize: isMobile ? 14 : 15, color: MUTE, maxWidth: 480, lineHeight: 1.5, textAlign: "left" }}>{profile.profileTheme === "web2003" ? `"${profile.bio}"` : (!isMobile && profile.bio.length > 30 ? profile.bio.slice(0, 30) + "…" : profile.bio)}</div>}
                 </div>
@@ -8513,7 +8568,10 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               )}
             </div>
 
-            <div style={{ marginTop: 30 }}>
+            {isAnnounceAccount(profile.username) && (
+              <AnnouncementPosts username={profile.username} centered={isMobile} onOpen={(p) => openThread(p.id)} onOpenProfile={openUserProfile} onExpand={setLightboxSrc} />
+            )}
+            <div style={{ marginTop: 30, display: isAnnounceAccount(profile.username) ? "none" : undefined }}>
               <div className={profile.profileTheme ? "pf-section-wrap" : ""} style={profile.profileTheme ? { marginBottom: 14 } : {}}><span className={profile.profileTheme ? "pf-section" : ""} style={profile.profileTheme ? {} : { fontSize: 14, textTransform: "uppercase", letterSpacing: "0.05em", color: INK, marginBottom: 14, textAlign: isMobile ? "center" : "left", fontWeight: 400, display: "block" }}>recent reviews</span></div>
               <div style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: isMobile ? "center" : "flex-start" }}>
                 {(() => {
@@ -8726,6 +8784,55 @@ function ReportMenu({ onReport, size = 16 }) {
 // just uploaded); everyone else's are lazy-fetched once from /api/posts/:id, so
 // the feed *response* still carries no image data but the card shows the real
 // image instead of a bare placeholder. Shows a sized grey box while loading.
+// ---------------- @noteblock announcements ----------------
+// The official @noteblock account is for app announcements, so its profile
+// shows its recent text posts where other profiles show recent reviews.
+const ANNOUNCE_USERNAME = "noteblock";
+const isAnnounceAccount = (u) => (u || "").toLowerCase() === ANNOUNCE_USERNAME;
+function AnnouncementPosts({ username, onOpen, onOpenProfile, onExpand, centered }) {
+  const { BLUE, INK, MUTE, LINE } = useTheme();
+  const [posts, setPosts] = useState(null);
+  const [showAll, setShowAll] = useState(false);
+  useEffect(() => {
+    let off = false;
+    fetch(`${BACKEND_URL}/api/posts/user/${encodeURIComponent(username)}`)
+      .then((r) => (r.ok ? r.json() : { posts: [] }))
+      .then((d) => { if (!off) setPosts(d.posts || []); })
+      .catch(() => { if (!off) setPosts([]); });
+    return () => { off = true; };
+  }, [username]);
+  const list = posts || [];
+  return (
+    <div style={{ marginTop: 30 }}>
+      <div className="ui-sans" style={{ fontSize: 14, textTransform: "uppercase", letterSpacing: "0.05em", color: INK, marginBottom: 14, textAlign: centered ? "center" : "left", fontWeight: 400 }}>recent posts</div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {posts === null && <div className="ui-sans" style={{ color: MUTE, fontSize: 13.5 }}>loading…</div>}
+        {posts && list.length === 0 && <div className="ui-sans" style={{ color: MUTE, fontSize: 13.5 }}>no posts yet.</div>}
+        {(showAll ? list : list.slice(0, 3)).map((p) => (
+          <div key={p.id} className="ui-sans" onClick={() => onOpen(p)}
+            style={{ border: `1px solid ${LINE}`, borderLeft: `3px solid ${BLUE}`, background: "#fff", padding: "14px 16px", cursor: "pointer", textAlign: "left" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: MUTE, marginBottom: 6 }}>
+              <span style={{ color: BLUE, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", fontSize: 10.5 }}>announcement</span>
+              <span>{relativeDate(p.date)}</span>
+            </div>
+            {p.text && <div style={{ fontSize: 14, color: INK, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><CommentText text={p.text} onOpenProfile={onOpenProfile} /></div>}
+            {p.imageCount > 0 && (
+              <div style={{ marginTop: 10 }} onClick={(e) => e.stopPropagation()}>
+                <PostImages postId={p.id} imageCount={p.imageCount} dims={p.images} onExpand={onExpand} />
+              </div>
+            )}
+          </div>
+        ))}
+        {list.length > 3 && (
+          <button className="sb-btn" onClick={() => setShowAll((v) => !v)} style={{ marginTop: 4, alignSelf: centered ? "center" : "flex-start" }}>
+            {showAll ? "show fewer" : `see all posts (${list.length})`}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function PostImages({ postId, imageCount, localImages, dims, onExpand }) {
   const { LINE } = useTheme();
   const hasLocal = localImages && localImages.length > 0;
@@ -11380,7 +11487,7 @@ function AlbumCommunitySection({ albumId, albumTab, setAlbumTab, openAlbum, revi
                 </div>
                 <div style={{ flex: 1 }} className="ui-sans">
                   <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                    <span onClick={() => onOpenProfile && r.username && onOpenProfile(r.username)} style={{ fontSize: 13, fontWeight: 600, cursor: "pointer" }}>@{(r.username || "").toLowerCase()}</span>
+                    <span onClick={() => onOpenProfile && r.username && onOpenProfile(r.username)} style={{ fontSize: 13, fontWeight: 600, cursor: "pointer" }}>@{(r.username || "").toLowerCase()}</span><VerifiedBadge username={r.username} size={15} gap={-4} />
                     <span style={{ fontSize: 11, color: MUTE }}>{relativeDate(r.date)}</span>
                   </div>
                   <div style={{ fontSize: 13, color: INK, marginTop: 4, lineHeight: 1.6 }}>{r.text}</div>
@@ -12191,7 +12298,7 @@ function ChannelProfile({ onOpenReview, displayName, username, bio, isMobile, is
       <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
         <div style={{ flexShrink: 0 }}>{avWrap(isMobile ? 88 : 96)}</div>
         <div style={{ minWidth: 0, flex: 1, textAlign: "left" }}>
-          <div style={{ fontSize: isMobile ? 20 : 18, fontWeight: 700, color: "#333", overflowWrap: "anywhere" }}>{displayName || username}</div>
+          <div style={{ fontSize: isMobile ? 20 : 18, fontWeight: 700, color: "#333", overflowWrap: "anywhere" }}>{displayName || username}<VerifiedBadge username={username} size={isMobile ? 18 : 16} gap={6} /></div>
           <div><A style={{ fontSize: 12 }}>@{(username || "").toLowerCase()}</A><TierBadge isPro={isPro} color={headColor} /></div>
           {bio && <div style={{ fontStyle: "italic", color: "#666", fontSize: isMobile ? 13 : 12, marginTop: 4, overflowWrap: "anywhere" }}>{bio}</div>}
         </div>
@@ -12617,7 +12724,7 @@ function BubbleProfile({ onOpenReview, displayName, username, bio, isMobile, acc
             <span style={{ position: "absolute", left: "10%", right: "10%", bottom: 0, height: "34%", pointerEvents: "none", borderRadius: "50%", background: "radial-gradient(ellipse at 50% 108%,rgba(160,220,255,.7),rgba(160,220,255,0) 72%)" }} />
           </div>
           <div style={{ minWidth: 0, textAlign: "left" }}>
-            <div style={{ fontSize: isMobile ? 28 : 40, fontWeight: 700, color: "#fff", letterSpacing: "-.02em", lineHeight: 1, textShadow: NAME_SH, overflowWrap: "anywhere" }}>{displayName || username}</div>
+            <div style={{ fontSize: isMobile ? 28 : 40, fontWeight: 700, color: "#fff", letterSpacing: "-.02em", lineHeight: 1, textShadow: NAME_SH, overflowWrap: "anywhere" }}>{displayName || username}<VerifiedBadge username={username} size={isMobile ? 22 : 30} gap={10} /></div>
             <div style={{ fontSize: isMobile ? 13 : 15, color: "#E6F3FC", textShadow: WHITE_SH, marginTop: 6 }}>@{(username || "").toLowerCase()}<TierBadge isPro={isPro} color={accent} /></div>
             {bio && <div style={{ ...pill, marginTop: 4, cursor: "default", padding: isMobile ? "3px 10px" : "5px 14px", fontSize: isMobile ? 12 : 14, whiteSpace: isMobile ? "nowrap" : "normal", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{bio}</div>}
           </div>
