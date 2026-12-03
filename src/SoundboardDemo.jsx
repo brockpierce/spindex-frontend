@@ -426,99 +426,129 @@ const INITIAL_NOTIFICATIONS = [];
 const INITIAL_REVIEW_REACTIONS = {};
 
 const QOTD_BANK = [
-  "favorite album of the 90s?",
-  "favorite album of the 60s?",
-  "favorite album of the 70s?",
-  "favorite album of the 80s?",
-  "favorite album of the 2000s?",
-  "favorite album of the 2010s?",
-  "most danceable album?",
-  "most depressing listen?",
-  "what's the happiest album?",
-  "best singer songwriter album?",
-  "favorite rock album?",
-  "favorite folk album?",
-  "favorite rap album?",
-  "favorite experimental record?",
-  "best sophomore record?",
-  "best debut album?",
-  "worst album ever?",
-  "most overrated album?",
-  "most underrated album?",
-  "overly hated album that's actually good?",
-  "guilty pleasure album?",
-  "album you would hate to listen to on a first date?",
-  "most romantic album?",
-  "sexiest album ever?",
-  "most relaxing album?",
-  "best workout album?",
-  "what album embodies cool?",
-  "best album to listen to while wearing sunglasses inside?",
-  "what album feels the most like you?",
-  "what album matches your current mood?",
-  "what album feels like your hometown?",
-  "what album feels like being 17?",
-  "best rainy day album?",
-  "best late night driving album?",
-  "best album for a long road trip?",
-  "great album with a terrible cover?",
-  "album everyone loves except you?",
-  "album everyone hates except you?",
-  "album you disliked at first but now love?",
-  "album that hasn't aged well?",
-  "album that aged better than expected?",
-  "best comeback album?",
-  "best final album?",
-  "best posthumous album?",
-  "best breakup album?",
-  "best concept album?",
-  "album that changed your brain chemistry?",
-  "album you wish you could hear for the first time again?",
-  "best album to play when you have the aux?",
-  "album you've listened to the most?",
-  "album with the best opening track?",
-  "album that reminds you of your childhood?",
-  "album that reminds you most of high school?",
-  "album that got you through a difficult period?",
-  "album you can only listen to in full?",
-  "album with the worst sequencing?",
-  "best live album?",
-  "album you'd recommend to almost anyone?",
-  "album you love but would never recommend?",
-  "album aliens should hear first?",
+  "What is your favorite album of the 1990s?",
+  "What is your favorite album of the 1960s?",
+  "What is your favorite album of the 1970s?",
+  "What is your favorite album of the 1980s?",
+  "What is your favorite album of the 2000s?",
+  "What is your favorite album of the 2010s?",
+  "What album makes you want to dance?",
+  "What is the most depressing album?",
+  "What is the happiest album?",
+  "What is your favorite singer-songwriter album?",
+  "What is your favorite rock album?",
+  "What is your favorite folk album?",
+  "What is your favorite rap album?",
+  "What is your favorite experimental album?",
+  "What is the best sophomore album?",
+  "What is the best debut album?",
+  "What is the worst album of all time?",
+  "What is an overrated album?",
+  "What is a criminally underrated album?",
+  "What album disappointed you?",
+  "What widely hated album do you think is actually good?",
+  "What is your guilty pleasure album?",
+  "What album would you hate to hear on a first date?",
+  "What is the most romantic album?",
+  "What is the sexiest album of all time?",
+  "What is the most relaxing album?",
+  "What is the best album to work out to?",
+  "What album embodies cool?",
+  "What is the best album to listen to while wearing sunglasses indoors?",
+  "What album feels the most like you?",
+  "What album best captures your current mood?",
+  "What album reminds you of your hometown?",
+  "What is your rainy day album?",
+  "What is your late-night drive album?",
+  "What is the best album for a long road trip?",
+  "What great album has a terrible cover?",
+  "What album does everyone love except you?",
+  "What album does everyone hate except you?",
+  "What album did you initially dislike but now love?",
+  "What album hasn't aged well?",
+  "What album has aged better than you expected?",
+  "What is the best comeback album?",
+  "What is the best final album by an artist or band?",
+  "What is the best posthumous album?",
+  "What is the best breakup album?",
+  "What is the best concept album?",
+  "What album changed your brain chemistry?",
+  "What album do you wish you could hear for the first time again?",
+  "What is the best album to play when you have the aux?",
+  "What album have you listened to the most?",
+  "What album has the best opening track?",
+  "What album reminds you of your childhood?",
+  "What album reminds you of high school?",
+  "What album got you through a difficult period in your life?",
+  "What album can you only listen to in full?",
+  "What album has the best closing track?",
+  "What album has the best cover art?",
+  "What album did you discover embarrassingly late?",
+  "What album did you love as a teenager but rarely revisit?",
+  "What album feels illegal to listen to in broad daylight?",
+  "What’s your desert island album?",
+  "What album are you gatekeeping?",
+  "What album is your biggest hear me out?",
+  "What album is ruined for you?",
+  "What album is your favorite for background music?",
+  "What album would you erase from existence?",
+  "What album do you have an irrational beef with?",
+  "What album is a red flag on someone's dating profile?",
+  "What album has the most insufferable fanbase?",
+  "What album would you play for a Victorian child?",
+  "What album did you try to like but just couldn’t?",
+  "What album sounds like the color of its cover?",
+  "What album title best describes your love life?",
+  "What’s a great album from a horrible artist?",
+  "What is the best live album?",
+  "What album would you recommend to almost anyone?",
+  "What album would you show aliens first?",
 ];
 
-// Seasonal questions, kept OUT of the rotation and pinned to a fixed MM-DD.
-// A 60-day cycle would otherwise surface "best winter album?" in July.
+// Seasonal questions take over their date (MM-DD) every year.
 const QOTD_SEASONAL = {
-  "10-15": "best fall album?",
-  "12-15": "best winter album?",
+  "10-15": "What is the best fall album?",
+  "12-15": "What is the best winter album?",
 };
 
-// Today's date in New York as YYYY-MM-DD. en-CA formats that way natively.
-// America/New_York rather than a fixed UTC-5 so rollover stays at local
-// midnight year round instead of drifting an hour during EDT.
-function qotdTodayNY() {
+// Hand-picked questions for specific days (YYYY-MM-DD, the day starting at
+// 6am Pacific). These win over everything else.
+const QOTD_SCHEDULE = {};
+
+// The question of the day changes at 6am Pacific. Returns that "question day"
+// as YYYY-MM-DD: before 6am it's still yesterday's question.
+function qotdDay(now = new Date()) {
   try {
-    return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" })
+      .format(new Date(now.getTime() - 6 * 3600 * 1000));
   } catch (e) {
-    return new Date().toISOString().slice(0, 10);
+    return new Date(now.getTime() - 14 * 3600 * 1000).toISOString().slice(0, 10);
   }
 }
 
-// Pins 2026-07-31 to "album that changed your brain chemistry?" (index 46).
-const QOTD_OFFSET = 21;
-
-function qotdForToday() {
-  const ymd = qotdTodayNY();
-  const seasonal = QOTD_SEASONAL[ymd.slice(5)];
-  if (seasonal) return seasonal;
-  const parts = ymd.split("-").map(Number);
-  const dayNum = Math.floor(Date.UTC(parts[0], parts[1] - 1, parts[2]) / 86400000);
-  return QOTD_BANK[(dayNum + QOTD_OFFSET) % QOTD_BANK.length];
+// Random order with no repeats: every pass through the bank is shuffled with a
+// fixed seed, so everyone gets the same question on the same day, and a
+// question only comes back once all the others have had a turn.
+function qotdShuffled(cycle) {
+  const order = QOTD_BANK.map((_, i) => i);
+  let seed = (cycle * 2654435761 + 0x9e3779b9) >>> 0;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = order.length - 1; i > 0; i--) {
+    const k = Math.floor(rand() * (i + 1));
+    [order[i], order[k]] = [order[k], order[i]];
+  }
+  return order;
 }
 
-const TODAYS_QUESTION = qotdForToday();
+function qotdForToday(now = new Date()) {
+  const ymd = qotdDay(now);
+  if (QOTD_SCHEDULE[ymd]) return QOTD_SCHEDULE[ymd];
+  if (QOTD_SEASONAL[ymd.slice(5)]) return QOTD_SEASONAL[ymd.slice(5)];
+  const [y, m, d] = ymd.split("-").map(Number);
+  const dayNum = Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+  const n = QOTD_BANK.length;
+  return QOTD_BANK[qotdShuffled(Math.floor(dayNum / n))[dayNum % n]];
+}
 
 const INITIAL_QOTD_RESPONSES = [];
 
@@ -1693,7 +1723,7 @@ export default function SoundboardDemo() {
   const [inRotationAlbumId, setInRotationAlbumId] = useState("a2");
   const [showPlusMenu, setShowPlusMenu] = useState(false);
   const [showCreateSheet, setShowCreateSheet] = useState(false); // mobile bottom-nav create menu
-  const [showQotdModal, setShowQotdModal] = useState(false);
+  const [showQotdModal, setShowQotdModal] = useState(false); // false, or the question being answered
   const [showQuickReviewModal, setShowQuickReviewModal] = useState(false);
   const [showSongReviewModal, setShowSongReviewModal] = useState(false);
   const [showTextPostModal, setShowTextPostModal] = useState(false);
@@ -2807,15 +2837,29 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
     flash("Mix shared to your feed");
   }
 
-  function submitQotdResponse(albumId) {
-    setQotdResponses((prev) => {
-      // Replace any existing response from this user to today's question
-      // rather than stacking duplicates -- one answer per question per person.
-      const withoutMine = prev.filter((r) => !(r.username === profile.username && r.questionText === TODAYS_QUESTION));
-      return [...withoutMine, { id: "qotd" + Date.now(), username: profile.username, questionText: TODAYS_QUESTION, albumId, date: nowTimestamp() }];
-    });
+  // Saved on the server (one answer per person per question; answering again
+  // swaps the album). Shown in your feed right away; the feed endpoints
+  // return everyone's answers from then on.
+  function submitQotdResponse(albumId, question) {
+    const questionText = typeof question === "string" ? question : qotdForToday();
     setShowQotdModal(false);
-    flash("Posted your answer");
+    apiJson(`${BACKEND_URL}/api/qotd`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ albumId, questionText }),
+    })
+      .then((data) => {
+        const it = data.item;
+        if (!it) return;
+        if (it.album) setFetchedAlbums((prev) => ({ ...prev, [it.albumId]: { ...it.album, artist: it.album.artistName || it.album.artist || "", year: it.album.releaseYear || it.album.year || null } }));
+        setQotdResponses((prev) => [
+          ...prev.filter((r) => !(r.username === profile.username && r.questionText === questionText)),
+          { id: it.id, username: profile.username, questionText, albumId: it.albumId, date: new Date(it.date).toISOString() },
+        ]);
+        setRealFeedItems((prev) => prev.filter((r) => !(r.itemType === "qotd" && r.username === profile.username && r.questionText === questionText)));
+        flash("Posted your answer");
+      })
+      .catch((err) => flash(err.message || "Couldn't post your answer"));
   }
 
   function toggleReaction(reviewId, kind) {
@@ -3455,6 +3499,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             mixId: item.mixId || null,
             mixType: item.mixType || null,
             caption: item.caption || "",
+            questionText: item.questionText || "",
             imageCount: item.imageCount || 0,
             images: item.images || [],
             date: item.date ? new Date(item.date).toISOString() : "",
@@ -3546,6 +3591,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             mixId: item.mixId || null,
             mixType: item.mixType || null,
             caption: item.caption || "",
+            questionText: item.questionText || "",
             imageCount: item.imageCount || 0,
             images: item.images || [],
             date: item.date ? new Date(item.date).toISOString() : "",
@@ -3805,8 +3851,9 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
       f.reviews.map((r) => ({ itemType: "review", kind: "following", username: f.username, ...r }))
     );
     const ownReviewItems = reviews.map((r) => ({ itemType: "review", username: profile.username, ...r }));
+    const realIds = new Set(realFeedItems.map((r) => r.id));
     const qotdItems = qotdResponses
-      .filter((r) => followedUsernames.has(r.username))
+      .filter((r) => followedUsernames.has(r.username) && !realIds.has(r.id))
       .map((r) => ({ itemType: "qotd", username: r.username, ...r }));
     const mixShareItems = mixSharePosts
       .filter((p) => followedUsernames.has(p.username))
@@ -5011,7 +5058,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
         />
       )}
       {showQotdModal && (
-        <QotdModal question={TODAYS_QUESTION} onSubmit={submitQotdResponse} onClose={() => setShowQotdModal(false)} />
+        <QotdModal question={showQotdModal} onSubmit={(albumId) => submitQotdResponse(albumId, showQotdModal)} onClose={() => setShowQotdModal(false)} />
       )}
       {showSongReviewModal && (
         <SongReviewModal
