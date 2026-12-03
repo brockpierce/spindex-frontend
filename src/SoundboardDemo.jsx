@@ -5882,7 +5882,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             <div style={{ border: `1px solid ${LINE}`, marginBottom: 22 }}>
               {[
                 ["every profile theme", "terminal, netscape, bubble, channel, paint, and new ones as they come"],
-                ["custom page backgrounds", "any page color, or your own photos behind your page and web2003 boxes, placed how you like"],
+                ["custom page backgrounds", "any page color, or your own photo backgrounds behind your page, placed how you like"],
                 ["any accent color", "pick any color you want, not just the presets"],
                 ["gif profile pictures", "your profile picture can move"],
                 ["custom moods", "extra moods for your web2003 info box, or type your own"],
