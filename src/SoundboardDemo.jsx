@@ -1048,6 +1048,9 @@ function ActivityFeed({
                           <span style={linkStyle}>{it.albumTitle || "an album"}</span>
                           {it.albumArtist ? <span style={{ color: MUTE }}>{` by ${it.albumArtist}`}</span> : null}
                         </div>
+                        {it.text ? (
+                          <div style={{ fontSize: 13.5, color: INK, marginTop: 4, lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{it.text}</div>
+                        ) : null}
                       </div>
                       <div style={{ fontSize: 13, color: MUTE, flexShrink: 0 }}>{activityTime(it.date)}</div>
                     </div>
@@ -2860,13 +2863,13 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   // Saved on the server (one answer per person per question; answering again
   // swaps the album). Shown in your feed right away; the feed endpoints
   // return everyone's answers from then on.
-  function submitQotdResponse(albumId, question) {
+  function submitQotdResponse(albumId, question, text = "") {
     const questionText = typeof question === "string" ? question : qotdForToday();
     setShowQotdModal(false);
     apiJson(`${BACKEND_URL}/api/qotd`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ albumId, questionText }),
+      body: JSON.stringify({ albumId, questionText, text }),
     })
       .then((data) => {
         const it = data.item;
@@ -2874,12 +2877,45 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
         if (it.album) setFetchedAlbums((prev) => ({ ...prev, [it.albumId]: { ...it.album, artist: it.album.artistName || it.album.artist || "", year: it.album.releaseYear || it.album.year || null } }));
         setQotdResponses((prev) => [
           ...prev.filter((r) => !(r.username === profile.username && r.questionText === questionText)),
-          { id: it.id, username: profile.username, questionText, albumId: it.albumId, date: new Date(it.date).toISOString() },
+          { id: it.id, username: profile.username, questionText, albumId: it.albumId, text: it.text || "", date: new Date(it.date).toISOString() },
         ]);
         setRealFeedItems((prev) => prev.filter((r) => !(r.itemType === "qotd" && r.username === profile.username && r.questionText === questionText)));
         flash("Posted your answer");
       })
       .catch((err) => flash(err.message || "Couldn't post your answer"));
+  }
+
+  function deleteQotdAnswer(id) {
+    if (typeof window === "undefined") return;
+    if (!window.confirm("Delete this answer?")) return;
+    if (!window.confirm("Are you sure? This can't be undone.")) return;
+    apiJson(`${BACKEND_URL}/api/qotd/${id}`, { method: "DELETE" })
+      .then(() => {
+        setRealFeedItems((prev) => prev.filter((r) => r.id !== id));
+        setPublicFeedItems((prev) => prev.filter((r) => r.id !== id));
+        setQotdResponses((prev) => prev.filter((r) => r.id !== id));
+        if (view.name === "thread" && view.reviewId === id) setView(view.from || { name: "home" });
+      })
+      .catch((err) => flash(`Couldn't delete: ${err.message}`));
+  }
+
+  // The body of a QOTD answer card, laid out like a review: cover on the left,
+  // the question where a review's score sits, then the album and the optional note.
+  function qotdCardBody(c, album) {
+    return (
+      <div onClick={() => openAlbum(c.albumId)} style={{ display: "flex", gap: 14, cursor: "pointer" }}>
+        <AlbumCover album={album} size={88} />
+        <div className="ui-sans" style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
+          <div style={{ fontSize: 10.5, fontWeight: 700, color: BLUE, textTransform: "uppercase", letterSpacing: "0.08em" }}>question of the day</div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: BLUE, lineHeight: 1.3, marginTop: 2 }}>{c.questionText}</div>
+          <div style={{ marginTop: 3 }}>
+            <span style={{ fontSize: 14, fontWeight: 700 }}>{album.title}</span>
+            <span style={{ fontSize: 13, color: MUTE, marginLeft: 6, cursor: "pointer" }} onClick={(e) => { e.stopPropagation(); openArtist(album.artist || album.artistName); }}>{album.artist || album.artistName}</span>
+          </div>
+          {c.text && <div style={{ fontSize: 13.5, color: INK, marginTop: 3, lineHeight: 1.5 }}><CommentText text={c.text} onOpenProfile={openUserProfile} /></div>}
+        </div>
+      </div>
+    );
   }
 
   function toggleReaction(reviewId, kind) {
@@ -3999,7 +4035,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
           .then((q) => {
             if (!q.item) { flash("Couldn't open that — it may have been deleted."); return; }
             const it = q.item;
-            setThreadReview({ itemType: "qotd", id: it.id, username: it.username, albumId: it.albumId, questionText: it.questionText, date: it.date ? new Date(it.date).toISOString() : "" });
+            setThreadReview({ itemType: "qotd", id: it.id, username: it.username, albumId: it.albumId, questionText: it.questionText, text: it.text || "", date: it.date ? new Date(it.date).toISOString() : "" });
             setView({ name: "thread", reviewId: id, from: from || view });
             loadInteractions([id]);
             if (it.album && !fetchedAlbums[it.album.id]) {
@@ -5080,7 +5116,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
         />
       )}
       {showQotdModal && (
-        <QotdModal question={showQotdModal} onSubmit={(albumId) => submitQotdResponse(albumId, showQotdModal)} onClose={() => setShowQotdModal(false)} />
+        <QotdModal question={showQotdModal} onSubmit={(albumId, text) => submitQotdResponse(albumId, showQotdModal, text)} onClose={() => setShowQotdModal(false)} />
       )}
       {showSongReviewModal && (
         <SongReviewModal
@@ -5487,37 +5523,50 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                       }
 
                       if (c.itemType === "qotd") {
-                        const album = fetchedAlbums[c.albumId] || albumById(c.albumId);
+                        const album = fetchedAlbums[c.albumId] || albumById(c.albumId) || {};
                         return (
-                          <div key={i} style={{ border: `1px solid ${BLUE}`, borderRadius: 0, padding: "14px 16px" }}>
+                          <div key={i} style={{ border: `1px solid ${LINE}`, borderRadius: 0, padding: "14px 16px" }}>
                             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
                               <Avatar username={c.username} size={26} />
                               <span className="ui-sans" style={{ fontSize: 13, fontWeight: 600, cursor: "pointer" }} onClick={() => openUserProfile(c.username)}>@{(c.username || "").toLowerCase()}</span>
                               <span className="ui-sans" style={{ fontSize: 11, color: MUTE, marginLeft: "auto" }}>{relativeDate(c.date)}</span>
+                              {c.id && (c.username === profile.username ? (
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); deleteQotdAnswer(c.id); }}
+                                  title="Delete answer"
+                                  aria-label="Delete answer"
+                                  style={{ background: "transparent", border: "none", padding: 2, cursor: "pointer", color: MUTE, display: "flex", alignItems: "center" }}
+                                >
+                                  <X size={14} />
+                                </button>
+                              ) : (
+                                <ReportMenu onReport={() => reportItem("qotd", c.id)} />
+                              ))}
                             </div>
-                            <div className="ui-sans" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.04em", color: BLUE, marginBottom: 8, display: "flex", alignItems: "center", gap: 5 }}>
-                              <Plus size={11} strokeWidth={1.5} /> QOTD: {c.questionText}
-                            </div>
-                            <div onClick={() => openAlbum(c.albumId)} style={{ display: "flex", gap: 12, cursor: "pointer" }}>
-                              <AlbumCover album={album} size={56} />
-                              <div className="ui-sans" style={{ flex: 1, display: "flex", alignItems: "center" }}>
-                                <div>
-                                  <div style={{ fontSize: 13.5, fontWeight: 400 }}>{album.title}</div>
-                                  <div style={{ fontSize: 11, color: MUTE }}>{album.artist}</div>
-                                </div>
-                              </div>
-                            </div>
+                            {qotdCardBody(c, album)}
                             {c.id && (
                               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 14, paddingTop: 14, paddingBottom: 0, borderTop: `1px solid ${LINE}` }}>
-                                <ReactionBar
-                                  reactions={reviewReactions[c.id]}
-                                  onReact={(kind) => toggleReaction(c.id, kind)}
-                                  currentUsername={profile.username}
-                                />
+                                <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
+                                  <ReactionBar
+                                    reactions={reviewReactions[c.id]}
+                                    onReact={(kind) => toggleReaction(c.id, kind)}
+                                    currentUsername={profile.username}
+                                    inline={true}
+                                  />
+                                  <button
+                                    onClick={() => setExpandedComments((prev) => ({ ...prev, [c.id]: !prev[c.id] }))}
+                                    style={{ background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 5, color: expandedComments[c.id] ? BLUE : MUTE, padding: 0 }}
+                                  >
+                                    <MessageCircle size={16} strokeWidth={1.8} />
+                                    {(reviewComments[c.id] || []).length > 0 && (
+                                      <span style={{ fontSize: 13, fontWeight: 400 }}>{countAllComments(reviewComments[c.id] || [])}</span>
+                                    )}
+                                  </button>
+                                </div>
                                 <ShareButton kind="qotd" album={album} username={c.username} questionText={c.questionText} />
                               </div>
                             )}
-                            {c.id && (
+                            {c.id && expandedComments[c.id] && (
                               <ReviewComments
                                 reviewId={c.id}
                                 comments={reviewComments[c.id] || []}
@@ -5527,8 +5576,10 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                                 reviewOwnerUsername={c.username}
                                 reviewReactions={reviewReactions}
                                 onReact={toggleReaction}
+                                onLoadReactions={loadCommentReactions}
                                 onOpenProfile={openUserProfile}
                                 onDelete={deleteComment} onReport={(id) => reportItem("comment", id)}
+                                startOpen={true}
                               />
                             )}
                           </div>
@@ -6097,6 +6148,11 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                   <span className="ui-sans" style={{ fontSize: 13, fontWeight: 600, cursor: "pointer" }} onClick={() => openUserProfile(rev.username)}>@{(rev.username || "").toLowerCase()}</span>
                   <button title="Share" onClick={async () => { const r = await nativeShare({ title: "noteblock", text: `@${(rev.username || "").toLowerCase()} on noteblock`, url: "https://mynoteblock.com" }); if (r === "copied") flash("Link copied"); }} style={{ marginLeft: "auto", background: "none", border: "none", cursor: "pointer", color: MUTE, padding: 0, display: "inline-flex", alignItems: "center" }}><Send size={14} strokeWidth={1.8} /></button>
                   <span className="ui-sans" style={{ fontSize: 11, color: MUTE, marginLeft: 10 }}>{relativeDate(rev.date)}</span>
+                  {rev.itemType === "qotd" && rev.username === profile.username && (
+                    <button onClick={() => deleteQotdAnswer(rev.id)} title="Delete answer" aria-label="Delete answer" style={{ background: "transparent", border: "none", padding: 2, marginLeft: 6, cursor: "pointer", color: MUTE, display: "flex", alignItems: "center" }}>
+                      <X size={14} />
+                    </button>
+                  )}
                 </div>
                 {rev.itemType === "sharemix" ? (() => {
                   const mix = [...albumMixes, ...savedAlbumMixes, ...songMixes, ...savedSongMixes].find((m) => m.id === rev.mixId) || feedMixes[rev.mixId];
@@ -6129,20 +6185,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                     </>
                   );
                 })() : rev.itemType === "qotd" ? (
-                  <div style={{ marginBottom: 12 }}>
-                    <div className="ui-sans" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.04em", color: BLUE, marginBottom: 8, display: "flex", alignItems: "center", gap: 5, textAlign: "left" }}>
-                      <Plus size={11} strokeWidth={1.5} /> QOTD: {rev.questionText}
-                    </div>
-                    <div onClick={() => openAlbum(rev.albumId)} style={{ display: "flex", gap: 12, cursor: "pointer" }}>
-                      <AlbumCover album={album} size={56} />
-                      <div className="ui-sans" style={{ flex: 1, display: "flex", alignItems: "center", textAlign: "left" }}>
-                        <div>
-                          <div style={{ fontSize: 13.5 }}>{album.title}</div>
-                          <div style={{ fontSize: 11, color: MUTE }}>{album.artist || album.artistName}</div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                  <div style={{ marginBottom: 12 }}>{qotdCardBody(rev, album)}</div>
                 ) : rev.itemType === "textpost" ? (
                   <div>
                     <div className="ui-sans" style={{ fontSize: 14, color: INK, lineHeight: 1.6, marginBottom: 12, textAlign: "left" }}>
@@ -9616,6 +9659,7 @@ function ShareButton({ kind, album, username, rating, reviewText, questionText }
 function QotdModal({ question, onSubmit, onClose }) {
   const { BLUE, INK, LINE, MUTE, BG } = useTheme();
   const [pickedAlbum, setPickedAlbum] = useState(null);
+  const [why, setWhy] = useState("");
 
   return (
     <div
@@ -9651,8 +9695,16 @@ function QotdModal({ question, onSubmit, onClose }) {
                 <X size={14} />
               </button>
             </div>
+            <textarea
+              value={why}
+              onChange={(e) => setWhy(e.target.value.slice(0, 1000))}
+              placeholder="say why (optional)"
+              rows={3}
+              className="ui-sans"
+              style={{ width: "100%", boxSizing: "border-box", fontFamily: "inherit", fontSize: 14, lineHeight: 1.5, color: INK, background: "transparent", border: `1px solid ${LINE}`, borderRadius: 0, padding: "10px 12px", marginBottom: 16, resize: "vertical", outline: "none" }}
+            />
             <div style={{ display: "flex", gap: 8 }}>
-              <button className="sb-btn sb-btn-solid" onClick={() => onSubmit(pickedAlbum.id)}>post answer</button>
+              <button className="sb-btn sb-btn-solid" onClick={() => onSubmit(pickedAlbum.id, why.trim())}>post answer</button>
               <button className="sb-btn" onClick={onClose}>cancel</button>
             </div>
           </div>
