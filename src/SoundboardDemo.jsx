@@ -4998,6 +4998,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             <div onClick={() => setShowCreateSheet(false)} style={{ position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,0.3)" }}>
               <div onClick={(e) => e.stopPropagation()} className="ui-sans" style={{ position: "fixed", left: 12, right: 12, bottom: "calc(70px + env(safe-area-inset-bottom, 0px))", zIndex: 91, background: BG, border: `1px solid ${LINE}`, borderRadius: 0, overflow: "hidden", boxShadow: "0 6px 24px rgba(0,0,0,0.18)" }}>
                 {[
+                  { label: "QOTD", desc: "answer today's question", action: () => { setShowCreateSheet(false); setShowQotdModal(qotdForToday()); } },
                   { label: "write a thought", desc: "share what's on your mind", action: () => { setShowCreateSheet(false); setShowTextPostModal(true); } },
                   { label: "rate an album", desc: "post a review with a score", action: () => { setShowCreateSheet(false); setShowQuickReviewModal(true); } },
                   { label: "share a mix", desc: "feature a set of albums", action: () => { setShowCreateSheet(false); setShowShareMixModal(true); } },
@@ -5289,8 +5290,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                           <div onClick={() => setShowPlusMenu(false)} style={{ position: "fixed", inset: 0, zIndex: 30 }} />
                           <div className="ui-sans" style={{ position: "absolute", top: "calc(100% + 6px)", right: 0, zIndex: 40, background: BG, border: `1px solid ${LINE}`, borderRadius: 0, minWidth: 170, overflow: "hidden", boxShadow: "0 4px 14px rgba(0,0,0,0.1)" }}>
                             {[
-                              /* QOTD temporarily hidden */
-                              // { label: "QOTD", desc: "answer today's question", action: () => { setShowPlusMenu(false); setShowQotdModal(true); } },
+                              { label: "QOTD", desc: "answer today's question", action: () => { setShowPlusMenu(false); setShowQotdModal(qotdForToday()); } },
                               { label: "write a thought", desc: "share what's on your mind", action: () => { setShowPlusMenu(false); setShowTextPostModal(true); } },
                               { label: "rate an album", desc: "post a review with a score", action: () => { setShowPlusMenu(false); setShowQuickReviewModal(true); } },
 
