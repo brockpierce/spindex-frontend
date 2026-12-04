@@ -8880,28 +8880,28 @@ function ReviewsGrid({ username, reviews, getAlbum, sort, onSort, onOpen, onOpen
       {sorted.length === 0 ? (
         <div style={{ textAlign: "center", fontSize: 17, color: GRAY, padding: "40px 0" }}>no reviews yet</div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 16 }}>
+        <div style={{ display: "grid", gridTemplateColumns: `repeat(${isMobile ? 3 : 5}, minmax(0, 1fr))`, gap: isMobile ? 8 : 14 }}>
           {sorted.map((r) => {
             const album = getAlbum(r.albumId);
             return (
               <div key={r.id} className="nb-review-card" onClick={() => onOpen(r)}
-                style={{ background: cardBg, border: `1px solid ${border}`, borderRadius: 2, padding: 16, display: "flex", flexDirection: "column", gap: 12, cursor: "pointer", minWidth: 0 }}>
+                style={{ background: cardBg, border: `1px solid ${border}`, borderRadius: 2, padding: isMobile ? 6 : 10, display: "flex", flexDirection: "column", gap: isMobile ? 5 : 8, cursor: "pointer", minWidth: 0 }}>
                 <div onClick={(e) => { e.stopPropagation(); onOpenAlbum(r.albumId); }} style={{ width: "100%", aspectRatio: "1 / 1", overflow: "hidden" }}>
                   <AlbumCover album={album} fluid />
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-                  <div style={{ display: "flex", alignItems: "baseline", gap: 8, minWidth: 0 }}>
-                    <span style={{ fontSize: 34, fontWeight: 700, color: BLUE, lineHeight: 1, letterSpacing: "-0.02em" }}>{r.rating}/10</span>
-                    {r.isRelisten && <span title="re-listen" style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", whiteSpace: "nowrap", color: BLUE, border: `1px solid ${BLUE}`, borderRadius: 9999, padding: "2px 6px", alignSelf: "center" }}>re-listen</span>}
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 4 }}>
+                  <div style={{ display: "flex", alignItems: "baseline", gap: 6, minWidth: 0 }}>
+                    <span style={{ fontSize: isMobile ? 15 : 21, fontWeight: 700, color: BLUE, lineHeight: 1, letterSpacing: "-0.02em", whiteSpace: "nowrap" }}>{r.rating}/10</span>
+                    {r.isRelisten && !isMobile && <span title="re-listen" style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", whiteSpace: "nowrap", color: BLUE, border: `1px solid ${BLUE}`, borderRadius: 9999, padding: "2px 6px", alignSelf: "center" }}>re-listen</span>}
                   </div>
-                  <span style={{ fontSize: 15, color: GRAY, whiteSpace: "nowrap" }}>{relativeDate(r.date)}</span>
+                  <span style={{ fontSize: isMobile ? 10 : 12, color: GRAY, whiteSpace: "nowrap" }}>{relativeDate(r.date)}</span>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-                  <div style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.25, color: ink, overflowWrap: "anywhere" }}>{album.title}</div>
-                  <div style={{ fontSize: 17, color: GRAY, overflowWrap: "anywhere" }}>{album.artist || album.artistName}</div>
+                  <div style={{ fontSize: isMobile ? 12 : 14, fontWeight: 700, lineHeight: 1.25, color: ink, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{album.title}</div>
+                  <div style={{ fontSize: isMobile ? 11 : 13, color: GRAY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{album.artist || album.artistName}</div>
                 </div>
                 {r.text && (
-                  <div style={{ fontSize: 17, lineHeight: 1.45, color: ink, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{r.text}</div>
+                  <div style={{ fontSize: isMobile ? 11 : 13, lineHeight: 1.4, color: ink, display: "-webkit-box", WebkitLineClamp: isMobile ? 2 : 3, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{r.text}</div>
                 )}
               </div>
             );
