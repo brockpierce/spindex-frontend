@@ -8844,6 +8844,11 @@ function ReviewsGrid({ username, reviews, getAlbum, sort, onSort, onOpen, onOpen
   const border = darkMode ? LINE : "#E3E3E3";
   const ink = darkMode ? INK : "#000";
   const tint = /^#[0-9a-f]{6}$/i.test(BLUE) ? `${BLUE}1F` : "#E9ECF6";
+  // Show a few rows at a time with a "show more" button; switching sort
+  // starts again from the top of the new order.
+  const PAGE = isMobile ? 15 : 20;
+  const [shown, setShown] = useState(PAGE);
+  useEffect(() => { setShown(PAGE); }, [sort, PAGE]);
   const time = (r) => (r.date ? new Date(r.date).getTime() : 0) || 0;
   const sorted = [...reviews].sort((a, b) => {
     if (sort === "highest" && b.rating !== a.rating) return (b.rating || 0) - (a.rating || 0);
@@ -8887,7 +8892,7 @@ function ReviewsGrid({ username, reviews, getAlbum, sort, onSort, onOpen, onOpen
         <div style={{ textAlign: "center", fontSize: 17, color: GRAY, padding: "40px 0" }}>no reviews yet</div>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: `repeat(${isMobile ? 3 : 5}, minmax(0, 1fr))`, gap: isMobile ? 8 : 14 }}>
-          {sorted.map((r) => {
+          {sorted.slice(0, shown).map((r) => {
             const album = getAlbum(r.albumId);
             return (
               <div key={r.id} className="nb-review-card" onClick={() => onOpen(r)}
@@ -8912,6 +8917,14 @@ function ReviewsGrid({ username, reviews, getAlbum, sort, onSort, onOpen, onOpen
               </div>
             );
           })}
+        </div>
+      )}
+      {sorted.length > shown && (
+        <div style={{ display: "flex", justifyContent: "center", marginTop: 24 }}>
+          <button onClick={() => setShown((n) => n + PAGE)}
+            style={{ fontSize: 15, fontFamily: "inherit", padding: "8px 18px", borderRadius: 9999, cursor: "pointer", background: "transparent", border: `1px solid ${BLUE}`, color: BLUE }}>
+            show more reviews ({sorted.length - shown} more)
+          </button>
         </div>
       )}
     </div>
