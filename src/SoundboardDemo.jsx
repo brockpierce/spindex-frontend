@@ -4186,6 +4186,25 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
       .catch(() => { flash("Couldn't open that."); });
   }
 
+  // The reviews grid can list albums the app hasn't loaded yet (someone else's
+  // older reviews). Fetch the missing ones in batches so covers and titles fill in.
+  useEffect(() => {
+    if (view.name !== "reviewsList") return;
+    const missing = [...new Set((view.reviews || []).map((r) => r.albumId).filter((id) => id && !fetchedAlbums[id]))];
+    for (let i = 0; i < missing.length; i += 50) {
+      apiFetch(`${BACKEND_URL}/api/albums/batch?ids=${missing.slice(i, i + 50).join(",")}`)
+        .then((r) => r.json())
+        .then((d) => {
+          if (!d.albums) return;
+          const merged = {};
+          d.albums.forEach((a) => { merged[a.id] = { ...a, artist: a.artistName || "", year: a.releaseYear || null }; });
+          setFetchedAlbums((prev) => ({ ...prev, ...merged }));
+        })
+        .catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.name, view.reviews]);
+
   function openThread(reviewId, from) {
     const allFeed = [...(publicFeedItems || []), ...(feed || [])];
     const feedItem = allFeed.find((i) => i.id === reviewId);
@@ -6470,7 +6489,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: "20px 14px" }}>
                 {listenedAlbums.map((album) => (
                   <div key={album.id} onClick={() => openAlbum(album.id, album)} className="sb-cover-wrap" style={{ width: "100%" }}>
-                    <AlbumCover album={album} fluid listened={!queuedKind} />
+                    <AlbumCover album={album} fluid listened={listenStatus[album.id] === "listened"} />
                     <div className="ui-sans" style={{ fontSize: 12.5, fontWeight: 400, marginTop: 6, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", minHeight: "2.6em" }}>{album.title}</div>
                     <div className="ui-sans" style={{ fontSize: 11, color: MUTE }}>{album.artist || album.artistName}</div>
                   </div>
@@ -6509,39 +6528,19 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
         )}
 
         {/* ---------------- REVIEWS LIST ---------------- */}
-        {view.name === "reviewsList" && (() => {
-          const revs = view.reviews || [];
-          return (
-            <div>
-              <div className="ui-sans" style={{ display: "flex", alignItems: "center", gap: 6, color: MUTE, fontSize: 12.5, marginBottom: 22, cursor: "pointer" }} onClick={() => setView(view.from || { name: "home" })}>
-                <ChevronLeft size={14} /> back
-              </div>
-              <div className="ui-sans" style={{ fontSize: 20, fontWeight: 700, marginBottom: 20 }}>@{view.username} reviews</div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                {revs.map((r) => {
-                  const album = fetchedAlbums[r.albumId] || albumById(r.albumId);
-                  if (!album) return null;
-                  return (
-                    <div key={r.id} onClick={() => openListenEntry(r, view.isOwn)} style={{ display: "flex", gap: 14, cursor: "pointer", border: "1px solid " + LINE, borderRadius: 0, padding: "12px 14px" }}>
-                      <div onClick={(e) => { e.stopPropagation(); openAlbum(r.albumId); }} style={{ display: "flex", flexShrink: 0 }}><AlbumCover album={album} size={72} listened={listenStatus[r.albumId] === "listened"} /></div>
-                      <div className="ui-sans" style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          <div style={{ fontSize: 18, fontWeight: 700, color: BLUE }}>{r.rating}/10</div>
-                          {r.isRelisten && <span className="ui-sans" title="re-listen" style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", whiteSpace: "nowrap", color: BLUE, border: `1px solid ${BLUE}`, borderRadius: 999, padding: "1px 6px" }}>↻ re-listen</span>}
-                        </div>
-                        <div style={{ fontSize: 14, fontWeight: 400 }}>{album.title}</div>
-                        <div style={{ fontSize: 12, color: MUTE }}>{album.artist || album.artistName}</div>
-                        {r.text && <div style={{ fontSize: 13, color: INK, marginTop: 6, lineHeight: 1.5 }}>{r.text.slice(0, 120)}{r.text.length > 120 ? "..." : ""}</div>}
-                      </div>
-                      <div style={{ fontSize: 11, color: MUTE, flexShrink: 0 }}>{relativeDate(r.date)}</div>
-                    </div>
-                  );
-                })}
-                {revs.length === 0 && <div className="ui-sans" style={{ color: MUTE, fontSize: 13 }}>no reviews yet.</div>}
-              </div>
-            </div>
-          );
-        })()}
+        {view.name === "reviewsList" && (
+          <ReviewsGrid
+            username={view.username}
+            reviews={view.reviews || []}
+            getAlbum={(id) => fetchedAlbums[id] || albumById(id)}
+            sort={view.sort || "recent"}
+            onSort={(k) => setView({ ...view, sort: k })}
+            onOpen={(r) => openListenEntry(r, view.isOwn)}
+            onOpenAlbum={(id) => openAlbum(id)}
+            onBack={() => setView(view.from || { name: "home" })}
+            isMobile={isMobile}
+          />
+        )}
 
         {/* ---------------- LISTEN DETAIL (edit one listen) ---------------- */}
         {view.name === "listenDetail" && (() => {
@@ -7027,10 +7026,10 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                   {userReviews.length > 3 && (
                     <button
                       className="sb-btn"
-                      onClick={() => setShowAllUserReviews((v) => !v)}
+                      onClick={() => setView({ name: "reviewsList", username: user.username, userId: user.id, reviews: userReviews, from: view })}
                       style={{ marginTop: 4, alignSelf: "flex-start" }}
                     >
-                      {showAllUserReviews ? "show fewer" : `see all reviews (${userReviews.length})`}
+                      {`see all reviews (${userReviews.length})`}
                     </button>
                   )}
                 </div>
@@ -8662,10 +8661,10 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 {(reviews.length + myRelistens.length) > 3 && (
                   <button
                     className="sb-btn"
-                    onClick={() => setShowAllOwnReviews((v) => !v)}
+                    onClick={() => setView({ name: "reviewsList", username: profile.username, userId: profile.id, reviews: listenEntries(reviews, myRelistens), isOwn: true, from: view })}
                     style={{ marginTop: 4, alignSelf: isMobile ? "center" : "flex-start" }}
                   >
-                    {showAllOwnReviews ? "show fewer" : `see all reviews (${reviews.length + myRelistens.length})`}
+                    {`see all reviews (${reviews.length + myRelistens.length})`}
                   </button>
                 )}
               </div>
@@ -8827,6 +8826,92 @@ function ReportMenu({ onReport, size = 16 }) {
 // just uploaded); everyone else's are lazy-fetched once from /api/posts/:id, so
 // the feed *response* still carries no image data but the card shows the real
 // image instead of a bare placeholder. Shows a sized grey box while loading.
+// ---------------- User reviews page (grid) ----------------
+// Per the reviews-grid handoff: header with avatar, @handle, review count and
+// average score, recent/highest/lowest sort pills, then a responsive card grid.
+// Used by every "see all reviews" link (stats, own profile, other profiles).
+const REVIEW_SORTS = ["recent", "highest", "lowest"];
+function ReviewsGrid({ username, reviews, getAlbum, sort, onSort, onOpen, onOpenAlbum, onBack, isMobile }) {
+  const { BLUE, INK, MUTE, LINE, BG, darkMode } = useTheme();
+  const GRAY = darkMode ? MUTE : "#8E8E8E";
+  const cardBg = darkMode ? BG : "#FFFFFF";
+  const border = darkMode ? LINE : "#E3E3E3";
+  const ink = darkMode ? INK : "#000";
+  const tint = /^#[0-9a-f]{6}$/i.test(BLUE) ? `${BLUE}1F` : "#E9ECF6";
+  const time = (r) => (r.date ? new Date(r.date).getTime() : 0) || 0;
+  const sorted = [...reviews].sort((a, b) => {
+    if (sort === "highest" && b.rating !== a.rating) return (b.rating || 0) - (a.rating || 0);
+    if (sort === "lowest" && b.rating !== a.rating) return (a.rating || 0) - (b.rating || 0);
+    return time(b) - time(a);
+  });
+  const scored = reviews.filter((r) => typeof r.rating === "number");
+  const avg = scored.length ? (scored.reduce((t, r) => t + r.rating, 0) / scored.length).toFixed(1) : null;
+  return (
+    <div className="ui-sans" style={{ textAlign: "left", WebkitFontSmoothing: "antialiased" }}>
+      <div onClick={onBack} style={{ display: "inline-flex", alignItems: "center", gap: 6, color: GRAY, fontSize: 15, cursor: "pointer" }}>
+        <ChevronLeft size={14} strokeWidth={2} /> back
+      </div>
+      <div style={{ margin: "28px 0 24px", paddingBottom: 24, borderBottom: `1px solid ${border}`, display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 24, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 16, minWidth: 0 }}>
+          <Avatar username={username} size={64} />
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+            <div style={{ fontSize: isMobile ? 28 : 34, fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.08, color: ink, overflowWrap: "anywhere" }}>
+              @{(username || "").toLowerCase()}<VerifiedBadge username={username} size={isMobile ? 20 : 24} gap={8} />
+            </div>
+            <div style={{ display: "flex", gap: 16, fontSize: 15, color: GRAY }}>
+              <span><b style={{ color: ink }}>{reviews.length}</b> {reviews.length === 1 ? "review" : "reviews"}</span>
+              {avg && <span><b style={{ color: BLUE }}>{avg}</b> avg score</span>}
+            </div>
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: 4 }}>
+          {REVIEW_SORTS.map((k) => {
+            const on = sort === k;
+            return (
+              <button key={k} onClick={() => onSort(k)}
+                style={{ fontSize: 15, fontFamily: "inherit", padding: "6px 12px", borderRadius: 9999, cursor: "pointer",
+                  background: on ? tint : "transparent", border: `1px solid ${on ? BLUE : "transparent"}`, color: on ? BLUE : GRAY }}>
+                {k}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {sorted.length === 0 ? (
+        <div style={{ textAlign: "center", fontSize: 17, color: GRAY, padding: "40px 0" }}>no reviews yet</div>
+      ) : (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 16 }}>
+          {sorted.map((r) => {
+            const album = getAlbum(r.albumId);
+            return (
+              <div key={r.id} className="nb-review-card" onClick={() => onOpen(r)}
+                style={{ background: cardBg, border: `1px solid ${border}`, borderRadius: 2, padding: 16, display: "flex", flexDirection: "column", gap: 12, cursor: "pointer", minWidth: 0 }}>
+                <div onClick={(e) => { e.stopPropagation(); onOpenAlbum(r.albumId); }} style={{ width: "100%", aspectRatio: "1 / 1", overflow: "hidden" }}>
+                  <AlbumCover album={album} fluid />
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+                  <div style={{ display: "flex", alignItems: "baseline", gap: 8, minWidth: 0 }}>
+                    <span style={{ fontSize: 34, fontWeight: 700, color: BLUE, lineHeight: 1, letterSpacing: "-0.02em" }}>{r.rating}/10</span>
+                    {r.isRelisten && <span title="re-listen" style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", whiteSpace: "nowrap", color: BLUE, border: `1px solid ${BLUE}`, borderRadius: 9999, padding: "2px 6px", alignSelf: "center" }}>re-listen</span>}
+                  </div>
+                  <span style={{ fontSize: 15, color: GRAY, whiteSpace: "nowrap" }}>{relativeDate(r.date)}</span>
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+                  <div style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.25, color: ink, overflowWrap: "anywhere" }}>{album.title}</div>
+                  <div style={{ fontSize: 17, color: GRAY, overflowWrap: "anywhere" }}>{album.artist || album.artistName}</div>
+                </div>
+                {r.text && (
+                  <div style={{ fontSize: 17, lineHeight: 1.45, color: ink, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{r.text}</div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---------------- @noteblock announcements ----------------
 // The official @noteblock account is for app announcements, so its profile
 // shows its recent text posts where other profiles show recent reviews.
