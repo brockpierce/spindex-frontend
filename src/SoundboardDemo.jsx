@@ -7792,8 +7792,10 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                       );
                     })}
                   </div>
-                  <div className="ui-sans" style={{ textAlign: "center", fontSize: 14, fontWeight: 400, marginTop: 18, cursor: "pointer", color: BLUE }} onClick={() => setView({ name: "reviewsList", username: profile.username, userId: profile.id, reviews: listenEntries(reviews, myRelistens), isOwn: true, from: { name: "statsDetail" } })}>
-                    see all {reviews.length} reviews &rarr;
+                  <div style={{ display: "flex", justifyContent: "center", marginTop: 18 }}>
+                    <button className="sb-btn ui-sans" onClick={() => setView({ name: "reviewsList", username: profile.username, userId: profile.id, reviews: listenEntries(reviews, myRelistens), isOwn: true, from: { name: "statsDetail" } })}>
+                      see all {reviews.length} reviews
+                    </button>
                   </div>
                 </>
               )}
