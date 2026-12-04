@@ -8875,13 +8875,13 @@ function ReviewsGrid({ username, reviews, getAlbum, sort, onSort, onOpen, onOpen
             </div>
           </div>
         </div>
-        <div style={{ display: "flex", gap: 4 }}>
-          {REVIEW_SORTS.map((k) => {
+        <div style={{ display: "flex", border: `1px solid ${INK}`, borderRadius: 0, overflow: "hidden", flexShrink: 0 }}>
+          {REVIEW_SORTS.map((k, idx) => {
             const on = sort === k;
             return (
               <button key={k} onClick={() => onSort(k)}
-                style={{ fontSize: 15, fontFamily: "inherit", padding: "6px 12px", borderRadius: 0, cursor: "pointer",
-                  background: on ? tint : "transparent", border: `1px solid ${on ? BLUE : "transparent"}`, color: on ? BLUE : GRAY }}>
+                style={{ padding: "7px 16px", fontFamily: "inherit", fontSize: 12, fontWeight: 500, cursor: "pointer", border: "none", borderLeft: idx ? `1px solid ${INK}` : "none", borderRadius: 0,
+                  background: on ? INK : "transparent", color: on ? BG : INK }}>
                 {k}
               </button>
             );
