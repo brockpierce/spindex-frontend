@@ -4801,6 +4801,12 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   }
 
   function openUserProfile(username, from) {
+    // Your own name (from the feed, comments, search...) opens your own
+    // profile with its edit controls, not the visitor view with follow/block.
+    if (username && profile.username && String(username).toLowerCase() === String(profile.username).toLowerCase()) {
+      setView({ name: "profile" });
+      return;
+    }
     setViewedUser(null);
     setViewedUserReviews([]);
     setViewedUserRelistens([]);
@@ -6928,7 +6934,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 <div style={{ display: "flex", gap: 16, padding: "20px 0", borderBottom: `1px solid ${LINE}`, overflowX: "auto", justifyContent: "center", alignItems: "flex-start" }}>
                   <Stat label="followers" value={user.followerCount || 0} onClick={() => setShowFollowList({ kind: "followers", userId: user.id, username: user.username })} />
                   <Stat label="following" value={user.followingCount || 0} onClick={() => setShowFollowList({ kind: "following", userId: user.id, username: user.username })} />
-                  <Stat label="listened" value={viewedUserListenedCount} />
+                  <Stat label="listened" value={viewedUserListenedCount} onClick={() => setView({ name: "listenedList", username: user.username, userId: user.id, listenedIds: viewedUserListened, from: view })} />
                   <Stat label="activity" value={<PencilGlyph size={20} />} onClick={() => openActivity(user.username, user.id, false)} />
                   <Stat label="stats" value={<EqualizerIcon />} onClick={userReviews.length > 0 ? () => setView({ name: "statsDetail", reviews: userLatest, displayName: user.displayName || user.username, isOwn: false, from: view }) : undefined} />
                 </div>
