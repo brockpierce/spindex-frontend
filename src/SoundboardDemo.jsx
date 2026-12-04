@@ -6669,7 +6669,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
           <div>
             <div style={{ marginBottom: 28 }}>
               <div className="ui-sans" style={{ fontSize: 20, fontWeight: 400, color: INK, textAlign: "left" }}>messages</div>
-              <div className="ui-sans" style={{ fontSize: 13, color: MUTE, marginTop: 4, textAlign: "left" }}>your dms{dmUnreadCount > 0 && <span> &middot; <span style={{ color: BLUE, fontWeight: 400 }}>{dmUnreadCount} unread</span></span>}</div>
+              {dmUnreadCount > 0 && <div className="ui-sans" style={{ fontSize: 13, color: BLUE, marginTop: 4, textAlign: "left" }}>{dmUnreadCount} unread</div>}
             </div>
             {conversations.length === 0 && <div className="ui-sans" style={{ color: MUTE, fontSize: 13.5 }}>no messages yet. send one from someone's profile.</div>}
             <div style={{ display: "flex", flexDirection: "column" }}>
