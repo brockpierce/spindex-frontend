@@ -6239,8 +6239,8 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
           return (
             <div style={{ maxWidth: 560, margin: "0 auto" }}>
               <div style={{ padding: "4px 4px 6px" }}>
-                <div className="ui-sans" style={{ fontSize: 24, fontWeight: 800, color: INK, letterSpacing: "-0.01em" }}>notifications</div>
-                <div className="ui-sans" style={{ fontSize: 13, color: MUTE, marginTop: 4 }}>comments, replies & new followers</div>
+                <div className="ui-sans" style={{ fontSize: 20, fontWeight: 400, color: INK, textAlign: "left" }}>notifications</div>
+                <div className="ui-sans" style={{ fontSize: 13, color: MUTE, marginTop: 4, textAlign: "left" }}>comments, replies & new followers</div>
               </div>
               <div>
                 {notifications.length === 0 && <div className="ui-sans" style={{ padding: "20px 4px", fontSize: 14, color: MUTE }}>nothing yet.</div>}
@@ -6668,8 +6668,8 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
         {view.name === "messages" && (
           <div>
             <div style={{ marginBottom: 28 }}>
-              <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: "-0.02em", color: INK }}>messages</div>
-              <div style={{ fontSize: 14, color: MUTE, marginTop: 4 }}>your dms{dmUnreadCount > 0 && <span> &middot; <span style={{ color: BLUE, fontWeight: 400 }}>{dmUnreadCount} unread</span></span>}</div>
+              <div className="ui-sans" style={{ fontSize: 20, fontWeight: 400, color: INK, textAlign: "left" }}>messages</div>
+              <div className="ui-sans" style={{ fontSize: 13, color: MUTE, marginTop: 4, textAlign: "left" }}>your dms{dmUnreadCount > 0 && <span> &middot; <span style={{ color: BLUE, fontWeight: 400 }}>{dmUnreadCount} unread</span></span>}</div>
             </div>
             {conversations.length === 0 && <div className="ui-sans" style={{ color: MUTE, fontSize: 13.5 }}>no messages yet. send one from someone's profile.</div>}
             <div style={{ display: "flex", flexDirection: "column" }}>
