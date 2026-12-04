@@ -7597,7 +7597,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               </div>
 
               <ListenedByFriends key={album.id + ":" + refreshTicks.album} albumId={album.id} onOpenProfile={openUserProfile} />
-              <AlbumCommunitySection key={album.id + ":" + refreshTicks.album} albumId={album.id} albumTab={albumTab} setAlbumTab={setAlbumTab} openAlbum={openAlbum} reviewComments={reviewComments} onAddComment={addComment} onAddReply={addReply} currentUsername={profile.username} reviewReactions={reviewReactions} onReact={toggleReaction} onOpenProfile={openUserProfile} />
+              <AlbumCommunitySection key={album.id + ":" + refreshTicks.album} albumId={album.id} albumTab={albumTab} setAlbumTab={setAlbumTab} openAlbum={openAlbum} reviewComments={reviewComments} onAddComment={addComment} onAddReply={addReply} currentUsername={profile.username} reviewReactions={reviewReactions} onReact={toggleReaction} onOpenProfile={openUserProfile} onDeleteComment={deleteComment} onReport={(type, id) => reportItem(type, id)} followingUsers={followingUsers} />
             </div>
           );
         })()}
@@ -11571,8 +11571,9 @@ function ListenedByFriends({ albumId, onOpenProfile }) {
   );
 }
 
-function AlbumCommunitySection({ albumId, albumTab, setAlbumTab, openAlbum, reviewComments = {}, onAddComment, onAddReply, currentUsername, reviewReactions = {}, onReact, onOpenProfile }) {
+function AlbumCommunitySection({ albumId, albumTab, setAlbumTab, openAlbum, reviewComments = {}, onAddComment, onAddReply, currentUsername, reviewReactions = {}, onReact, onOpenProfile, onDeleteComment, onReport, followingUsers = [] }) {
   const { BLUE, INK, LINE, MUTE } = useTheme();
+  const [openComments, setOpenComments] = React.useState({});
   const mixes = COMMUNITY_ALBUM_MIXES.filter((l) => l.albumIds.includes(albumId));
 
   // Reviews are loaded from the backend for the current album.
@@ -11627,32 +11628,44 @@ function AlbumCommunitySection({ albumId, albumTab, setAlbumTab, openAlbum, revi
           {reviewsLoading && <div style={{ display: "flex", justifyContent: "center" }}><Spinner label="loading reviews…" /></div>}
           {!reviewsLoading && reviews.length === 0 && <div className="ui-sans" style={{ fontSize: 13, color: MUTE }}>no reviews yet -- be the first.</div>}
           {reviews.map((r, i) => (
-            <div key={i} style={{ border: `1px solid ${LINE}`, borderRadius: 0, padding: "12px 14px", marginBottom: 6 }}>
-              <div style={{ display: "flex", gap: 10 }}>
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, flexShrink: 0 }}>
-                  <div onClick={() => onOpenProfile && r.username && onOpenProfile(r.username)} style={{ cursor: "pointer", display: "flex" }}><Avatar username={r.username} /></div>
-                  <span className="ui-sans" style={{ fontSize: 14, fontWeight: 700, color: BLUE, letterSpacing: "-0.01em" }}>{r.rating}/10</span>
-                </div>
-                <div style={{ flex: 1 }} className="ui-sans">
-                  <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                    <span onClick={() => onOpenProfile && r.username && onOpenProfile(r.username)} style={{ fontSize: 13, fontWeight: 600, cursor: "pointer" }}>@{(r.username || "").toLowerCase()}</span><VerifiedBadge username={r.username} size={15} gap={-4} />
-                    <span style={{ fontSize: 11, color: MUTE }}>{relativeDate(r.date)}</span>
-                  </div>
-                  <div style={{ fontSize: 13, color: INK, marginTop: 4, lineHeight: 1.6 }}>{r.text}</div>
-                </div>
+            // Same layout as the feed's review cards: header row, score and
+            // text, then reactions / comments / share; comments open on tap.
+            <div key={r.id || i} style={{ border: `1px solid ${LINE}`, borderRadius: 0, padding: "14px 16px", marginBottom: 6 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                <div onClick={() => onOpenProfile && r.username && onOpenProfile(r.username)} style={{ cursor: "pointer", display: "flex" }}><Avatar username={r.username} size={26} /></div>
+                <span className="ui-sans" style={{ fontSize: 13, fontWeight: 600, cursor: "pointer" }} onClick={() => onOpenProfile && r.username && onOpenProfile(r.username)}>@{(r.username || "").toLowerCase()}</span><VerifiedBadge username={r.username} size={15} gap={-4} />
+                <span className="ui-sans" style={{ fontSize: 11, color: MUTE, marginLeft: "auto" }}>{relativeDate(r.date)}</span>
+                {r.id && onReport && r.username !== currentUsername && <ReportMenu onReport={() => onReport("review", r.id)} />}
+              </div>
+              <div className="ui-sans" style={{ textAlign: "left" }}>
+                <div style={{ fontSize: 20, fontWeight: 700, color: BLUE, letterSpacing: "-0.01em", lineHeight: 1.1, textAlign: "left" }}>{r.rating}/10</div>
+                {r.text && <div style={{ fontSize: 13.5, color: INK, marginTop: 6, lineHeight: 1.5, textAlign: "left" }}><CommentText text={r.text} onOpenProfile={onOpenProfile} /></div>}
               </div>
               {r.id && onReact && (
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 14, paddingTop: 14, paddingBottom: 14, borderTop: `1px solid ${LINE}` }}>
-                  <ReactionBar
-                    reactions={reviewReactions[r.id]}
-                    onReact={(kind) => onReact(r.id, kind)}
-                    currentUsername={currentUsername}
-                  />
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 14, paddingTop: 14, borderTop: `1px solid ${LINE}` }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
+                    <ReactionBar
+                      reactions={reviewReactions[r.id]}
+                      onReact={(kind) => onReact(r.id, kind)}
+                      currentUsername={currentUsername}
+                      inline={true}
+                    />
+                    {onAddComment && (
+                      <button
+                        onClick={() => setOpenComments((prev) => ({ ...prev, [r.id]: !prev[r.id] }))}
+                        style={{ background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 5, color: openComments[r.id] ? BLUE : MUTE, padding: 0 }}
+                      >
+                        <MessageCircle size={16} strokeWidth={1.8} />
+                        {countAllComments(reviewComments[r.id] || []) > 0 && <span style={{ fontSize: 13, fontWeight: 400 }}>{countAllComments(reviewComments[r.id] || [])}</span>}
+                      </button>
+                    )}
+                  </div>
                   <ShareButton kind="review" album={albumById(albumId)} username={r.username} rating={r.rating} reviewText={r.text} />
                 </div>
               )}
-              {r.id && onAddComment && (
+              {r.id && onAddComment && openComments[r.id] && (
                 <ReviewComments
+                  followingUsers={followingUsers}
                   reviewId={r.id}
                   comments={reviewComments[r.id] || []}
                   onAdd={onAddComment}
@@ -11662,6 +11675,9 @@ function AlbumCommunitySection({ albumId, albumTab, setAlbumTab, openAlbum, revi
                   reviewReactions={reviewReactions}
                   onReact={onReact}
                   onOpenProfile={onOpenProfile}
+                  onDelete={onDeleteComment}
+                  onReport={onReport ? (id) => onReport("comment", id) : undefined}
+                  startOpen={true}
                 />
               )}
             </div>
