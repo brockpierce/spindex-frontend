@@ -7058,7 +7058,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                     })}
                   </div>
                   {viewedUserQueue.length > 5 && (
-                    <button className="sb-btn" onClick={() => setView({ name: "listenedList", kind: "queued", username: user.username, userId: user.id, listenedIds: viewedUserQueue, from: view })} style={{ marginTop: 14 }}>
+                    <button className="sb-btn" onClick={() => setView({ name: "listenedList", kind: "queued", username: user.username, userId: user.id, listenedIds: viewedUserQueue, from: view })} style={{ marginTop: 14, display: "block", marginRight: "auto" }}>
                       see all queued ({viewedUserQueue.length})
                     </button>
                   )}
@@ -8741,7 +8741,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                     <button
                       className="sb-btn"
                       onClick={() => setView({ name: "albumList", filter: "want_to_listen" })}
-                      style={{ marginTop: 14 }}
+                      style={{ marginTop: 14, display: "block", marginLeft: isMobile ? "auto" : 0, marginRight: "auto" }}
                     >
                       see all queued ({queuedAlbums.length})
                     </button>
