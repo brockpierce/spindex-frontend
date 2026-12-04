@@ -6491,7 +6491,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               <div className="ui-sans" style={{ display: "flex", alignItems: "center", gap: 6, color: MUTE, fontSize: 12.5, marginBottom: 22, cursor: "pointer" }} onClick={() => setView(view.from || { name: "home" })}>
                 <ChevronLeft size={14} /> back
               </div>
-              <div className="ui-sans" style={{ fontSize: 20, fontWeight: 700, marginBottom: 20 }}>@{view.username} {queuedKind ? "queued" : "listened"}</div>
+              <div className="ui-sans" style={{ fontSize: 20, fontWeight: 400, marginBottom: 20, textAlign: "left" }}>@{(view.username || "").toLowerCase()} {queuedKind ? "queued" : "listened"}</div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: "20px 14px" }}>
                 {listenedAlbums.map((album) => (
                   <div key={album.id} onClick={() => openAlbum(album.id, album)} className="sb-cover-wrap" style={{ width: "100%" }}>
