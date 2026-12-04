@@ -8923,8 +8923,7 @@ function ReviewsGrid({ username, reviews, getAlbum, sort, onSort, onOpen, onOpen
       )}
       {sorted.length > shown && (
         <div style={{ display: "flex", justifyContent: "center", marginTop: 24 }}>
-          <button onClick={() => setShown((n) => n + PAGE)}
-            style={{ fontSize: 15, fontFamily: "inherit", padding: "8px 18px", borderRadius: 0, cursor: "pointer", background: "transparent", border: `1px solid ${BLUE}`, color: BLUE }}>
+          <button className="sb-btn ui-sans" onClick={() => setShown((n) => n + PAGE)}>
             show more reviews ({sorted.length - shown} more)
           </button>
         </div>
