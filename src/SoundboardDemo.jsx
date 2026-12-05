@@ -2075,7 +2075,7 @@ export default function SoundboardDemo() {
               .then((d) => {
                 if (d.album) {
                   const a = d.album;
-                  setFetchedAlbums((prev) => ({ ...prev, [id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } }));
+                  setFetchedAlbums((prev) => ({ ...prev, [id]: { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null } }));
                 }
               })
               .catch(() => {});
@@ -2108,7 +2108,7 @@ export default function SoundboardDemo() {
               .then((d) => {
                 if (d.album) {
                   const a = d.album;
-                  setFetchedAlbums((prev) => ({ ...prev, [r.albumId]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } }));
+                  setFetchedAlbums((prev) => ({ ...prev, [r.albumId]: { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null } }));
                 }
               })
               .catch(() => {});
@@ -2130,7 +2130,7 @@ export default function SoundboardDemo() {
               .then((d) => {
                 if (d.album) {
                   const a = d.album;
-                  setFetchedAlbums((prev) => ({ ...prev, [id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } }));
+                  setFetchedAlbums((prev) => ({ ...prev, [id]: { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null } }));
                 }
               })
               .catch(() => {});
@@ -2253,7 +2253,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
       if (!fetchedAlbums[a.albumId]) {
         apiFetch(BACKEND_URL + "/api/albums/" + a.albumId)
           .then((r) => r.json())
-          .then((d) => { if (d.album) { const al = d.album; setFetchedAlbums((prev) => ({ ...prev, [al.id]: { ...al, artist: al.artistName || "", year: al.releaseYear || null } })); } })
+          .then((d) => { if (d.album) { const al = d.album; setFetchedAlbums((prev) => ({ ...prev, [al.id]: { ...al, artist: al.artistNameEn || al.artistName || "", year: al.releaseYear || null } })); } })
           .catch(() => {});
       }
     });
@@ -2264,14 +2264,16 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
     setArtistLoading(true);
     setArtistAlbums([]);
     setArtistAliases([]);
+    setArtistNames({ native: "", en: "" });
     apiFetch(`${BACKEND_URL}/api/albums/by-artist/${encodeURIComponent(view.artistName)}`)
       .then((r) => r.json())
       .then((data) => {
         const albums = (data.albums || []).map((a) => ({
-          ...a, artist: a.artistName || "", year: a.releaseYear || null,
+          ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null,
         }));
         setArtistAlbums(albums);
         setArtistAliases(data.aliases || []);
+        setArtistNames({ native: data.artistName || "", en: data.artistNameEn || "" });
         // Fetch each album to trigger lazy cover art loading
         albums.forEach((a) => {
           if (fetchedAlbums[a.id]?.coverArtUrl) return; // already have cover
@@ -2280,7 +2282,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             .then((d) => {
               if (d.album) {
                 const al = d.album;
-                setFetchedAlbums((prev) => ({ ...prev, [al.id]: { ...al, artist: al.artistName || "", year: al.releaseYear || null } }));
+                setFetchedAlbums((prev) => ({ ...prev, [al.id]: { ...al, artist: al.artistNameEn || al.artistName || "", year: al.releaseYear || null } }));
               }
             })
             .catch(() => {});
@@ -2297,7 +2299,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
         if (data.albums) {
           setTrendingAlbums(data.albums.map((a) => ({
             ...a,
-            artist: a.artistName || a.artist || "",
+            artist: a.artistNameEn || a.artistName || a.artist || "",
             year: a.releaseYear || a.year || null,
           })));
         }
@@ -2341,7 +2343,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
         .then((data) => {
           const albums = (data.albums || []).map((a) => ({
             ...a,
-            artist: a.artistName || a.artist || "",
+            artist: a.artistNameEn || a.artistName || a.artist || "",
             year: a.releaseYear || a.year || null,
           }));
           setLiveAlbums(albums);
@@ -2400,7 +2402,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
       const a = albumObj;
       setFetchedAlbums((prev) => ({
         ...prev,
-        [id]: { ...a, artist: a.artistName || a.artist || "", year: a.releaseYear || a.year || null },
+        [id]: { ...a, artist: a.artistNameEn || a.artistName || a.artist || "", year: a.releaseYear || a.year || null },
       }));
     }
     // Fetch from API to get cover art (lazy-loaded on first view)
@@ -2410,7 +2412,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
         .then((data) => {
           if (data.album) {
             const a = data.album;
-            const normalized = { ...a, artist: a.artistName || a.artist || "", year: a.releaseYear || a.year || null };
+            const normalized = { ...a, artist: a.artistNameEn || a.artistName || a.artist || "", year: a.releaseYear || a.year || null };
             setFetchedAlbums((prev) => ({ ...prev, [id]: normalized }));
             // Also update liveAlbums so cover shows in search grid
             if (normalized.coverArtUrl && normalized.coverArtUrl !== "none") {
@@ -2454,7 +2456,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
     if (!fetchedAlbums[albumId]) {
       apiFetch(`${BACKEND_URL}/api/albums/${albumId}`)
         .then((r) => r.json())
-        .then((d) => { if (d.album) { const a = d.album; setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistName || a.artist || "", year: a.releaseYear || a.year || null } })); } })
+        .then((d) => { if (d.album) { const a = d.album; setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistNameEn || a.artistName || a.artist || "", year: a.releaseYear || a.year || null } })); } })
         .catch(() => {});
     }
     if (!albumAverages[albumId]) loadAlbumAverage(albumId);
@@ -2995,7 +2997,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
       .then((data) => {
         const it = data.item;
         if (!it) return;
-        if (it.album) setFetchedAlbums((prev) => ({ ...prev, [it.albumId]: { ...it.album, artist: it.album.artistName || it.album.artist || "", year: it.album.releaseYear || it.album.year || null } }));
+        if (it.album) setFetchedAlbums((prev) => ({ ...prev, [it.albumId]: { ...it.album, artist: it.album.artistNameEn || it.album.artistName || it.album.artist || "", year: it.album.releaseYear || it.album.year || null } }));
         setQotdResponses((prev) => [
           ...prev.filter((r) => !(r.username === profile.username && r.questionText === questionText)),
           { id: it.id, username: profile.username, questionText, albumId: it.albumId, text: it.text || "", date: new Date(it.date).toISOString() },
@@ -3031,7 +3033,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
           <div style={{ fontSize: 15, fontWeight: 700, color: BLUE, lineHeight: 1.3, marginTop: 2 }}>{c.questionText}</div>
           <div style={{ marginTop: 3 }}>
             <span style={{ fontSize: 14, fontWeight: 700 }}>{album.title}</span>
-            <span style={{ fontSize: 13, color: MUTE, marginLeft: 6, cursor: "pointer" }} onClick={(e) => { e.stopPropagation(); openArtist(album.artist || album.artistName); }}>{album.artist || album.artistName}</span>
+            <span style={{ fontSize: 13, color: MUTE, marginLeft: 6, cursor: "pointer" }} onClick={(e) => { e.stopPropagation(); openArtist(album.artist || album.artistNameEn || album.artistName); }}>{album.artist || album.artistNameEn || album.artistName}</span>
           </div>
           {c.text && <div style={{ fontSize: 13.5, color: INK, marginTop: 3, lineHeight: 1.5 }}><CommentText text={c.text} onOpenProfile={openUserProfile} /></div>}
         </div>
@@ -3713,7 +3715,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               .then((d) => {
                 if (!d.albums) return;
                 const merged = {};
-                d.albums.forEach((a) => { merged[a.id] = { ...a, artist: a.artistName || "", year: a.releaseYear || null }; });
+                d.albums.forEach((a) => { merged[a.id] = { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null }; });
                 setFetchedAlbums((prev) => ({ ...prev, ...merged }));
               })
               .catch(() => {});
@@ -3806,7 +3808,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               .then((d) => {
                 if (!d.albums) return;
                 const merged = {};
-                d.albums.forEach((a) => { merged[a.id] = { ...a, artist: a.artistName || "", year: a.releaseYear || null }; });
+                d.albums.forEach((a) => { merged[a.id] = { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null }; });
                 setFetchedAlbums((prev) => ({ ...prev, ...merged }));
               })
               .catch(() => {});
@@ -4116,6 +4118,9 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   const [viewedUserListenedCount, setViewedUserListenedCount] = useState(0);
   const [artistAlbums, setArtistAlbums] = useState([]);
   const [artistAliases, setArtistAliases] = useState([]);
+  // { native, en }: the MusicBrainz name and, for non-Latin names, the official
+  // English one (カヒミ・カリィ -> Kahimi Karie). Set from the by-artist response.
+  const [artistNames, setArtistNames] = useState({ native: "", en: "" });
   const [artistLoading, setArtistLoading] = useState(false);
   const [tagResultAlbums, setTagResultAlbums] = useState([]);
   // Public mixes holding an album with the open tag (from /api/tags/:tag/mixes).
@@ -4179,7 +4184,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             loadInteractions([id]);
             if (it.album && !fetchedAlbums[it.album.id]) {
               const a = it.album;
-              setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } }));
+              setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null } }));
             }
           });
       })
@@ -4197,7 +4202,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
         .then((d) => {
           if (!d.albums) return;
           const merged = {};
-          d.albums.forEach((a) => { merged[a.id] = { ...a, artist: a.artistName || "", year: a.releaseYear || null }; });
+          d.albums.forEach((a) => { merged[a.id] = { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null }; });
           setFetchedAlbums((prev) => ({ ...prev, ...merged }));
         })
         .catch(() => {});
@@ -4242,7 +4247,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             loadInteractions([reviewId]);
             if (r.albumId && !fetchedAlbums[r.albumId]) {
               apiFetch(BACKEND_URL + "/api/albums/" + r.albumId).then((res) => res.json()).then((d) => {
-                if (d.album) { const a = d.album; setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } })); }
+                if (d.album) { const a = d.album; setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null } })); }
               }).catch(() => {});
             }
           } else {
@@ -4263,7 +4268,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                       loadInteractions([reviewId]);
                       if (rl.albumId && !fetchedAlbums[rl.albumId]) {
                         apiFetch(BACKEND_URL + "/api/albums/" + rl.albumId).then((res) => res.json()).then((d) => {
-                          if (d.album) { const a = d.album; setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } })); }
+                          if (d.album) { const a = d.album; setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null } })); }
                         }).catch(() => {});
                       }
                     })
@@ -4343,7 +4348,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
       .then((d) => {
         if (!d.mix) { flash("That mix is private or was deleted."); return; }
         const embedded = {};
-        (d.mix.albums || []).forEach((x) => { if (x.album) embedded[x.album.id] = { ...x.album, artist: x.album.artistName || "", year: x.album.releaseYear || null }; });
+        (d.mix.albums || []).forEach((x) => { if (x.album) embedded[x.album.id] = { ...x.album, artist: x.album.artistNameEn || x.album.artistName || "", year: x.album.releaseYear || null }; });
         setFetchedAlbums((prev) => ({ ...embedded, ...prev }));
         setView({ name: "albumMixDetail", id, mix: d.mix, from });
       })
@@ -4354,7 +4359,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
     const url = album.coverArtUrl && album.coverArtUrl !== "none" ? album.coverArtUrl : null;
     return {
       type: "album", id: album.id, title: album.title,
-      subtitle: [album.artist || album.artistName, album.year || album.releaseYear].filter(Boolean).join(" · "),
+      subtitle: [album.artist || album.artistNameEn || album.artistName, album.year || album.releaseYear].filter(Boolean).join(" · "),
       cover: <AlbumCover album={album} size={52} />,
     };
   }
@@ -4517,7 +4522,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
     })
       .then((d) => {
         const a = d.album;
-        if (a) setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } }));
+        if (a) setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null } }));
         setAlbumRequests((prev) => prev.filter((x) => x.id !== r.id));
         if (a) setJustAddedAlbums((prev) => [{ id: a.id, title: a.title, artistName: a.artistName, existed: !!d.existed }, ...prev]);
         flash(d.existed ? "Already in the catalog" : "Album added");
@@ -4832,7 +4837,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                   if (!fetchedAlbums[a.albumId]) {
                     apiFetch(`${BACKEND_URL}/api/albums/${a.albumId}`)
                       .then((r) => r.json())
-                      .then((d) => { if (d.album) { const al = d.album; setFetchedAlbums((prev) => ({ ...prev, [al.id]: { ...al, artist: al.artistName || '', year: al.releaseYear || null } })); } })
+                      .then((d) => { if (d.album) { const al = d.album; setFetchedAlbums((prev) => ({ ...prev, [al.id]: { ...al, artist: al.artistNameEn || al.artistName || '', year: al.releaseYear || null } })); } })
                       .catch(() => {});
                   }
                 }));
@@ -4861,7 +4866,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                     .then((d) => {
                       if (d.album) {
                         const a = d.album;
-                        setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } }));
+                        setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null } }));
                       }
                     })
                     .catch(() => {});
@@ -4884,7 +4889,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                   if (!fetchedAlbums[id]) {
                     apiFetch(`${BACKEND_URL}/api/albums/${id}`)
                       .then((r) => r.json())
-                      .then((d) => { if (d.album) { const a = d.album; setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistName || '', year: a.releaseYear || null } })); } })
+                      .then((d) => { if (d.album) { const a = d.album; setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistNameEn || a.artistName || '', year: a.releaseYear || null } })); } })
                       .catch(() => {});
                   }
                 });
@@ -4904,7 +4909,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                     .then((d) => {
                       if (d.album) {
                         const a = d.album;
-                        setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } }));
+                        setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null } }));
                       }
                     })
                     .catch(() => {});
@@ -5058,7 +5063,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
       .then((data) => {
         const albums = (data.albums || []).map((a) => ({
           ...a,
-          artist: a.artistName || a.artist || "",
+          artist: a.artistNameEn || a.artistName || a.artist || "",
           year: a.releaseYear || a.year || null,
         }));
         setTagResultAlbums((prev) => (offset === 0 ? albums : [...prev, ...albums]));
@@ -5096,7 +5101,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
       .then((d) => {
         const mixes = d.mixes || [];
         const embedded = {};
-        mixes.forEach((m) => (m.albums || []).forEach((x) => { if (x.album) embedded[x.album.id] = { ...x.album, artist: x.album.artistName || "", year: x.album.releaseYear || null }; }));
+        mixes.forEach((m) => (m.albums || []).forEach((x) => { if (x.album) embedded[x.album.id] = { ...x.album, artist: x.album.artistNameEn || x.album.artistName || "", year: x.album.releaseYear || null }; }));
         if (Object.keys(embedded).length) setFetchedAlbums((prev) => ({ ...embedded, ...prev }));
         setTagResultMixes(mixes);
       })
@@ -5585,7 +5590,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                         const mix = allMixes.find((m) => m.id === c.mixId) || feedMixes[c.mixId];
                         if (!mix) return null; // mix not loaded yet
                         const mixAlbums = (mix.albums || []).slice(0, 4);
-                        const artistNames = [...new Set(mixAlbums.map((a) => { const al = fetchedAlbums[a.albumId] || albumById(a.albumId); return al ? (al.artist || al.artistName) : null; }).filter(Boolean))].slice(0, 3);
+                        const artistNames = [...new Set(mixAlbums.map((a) => { const al = fetchedAlbums[a.albumId] || albumById(a.albumId); return al ? (al.artist || al.artistNameEn || al.artistName) : null; }).filter(Boolean))].slice(0, 3);
                         return (
                           <div key={i} style={{ border: "1px solid " + LINE, borderRadius: 0, padding: "14px 16px" }}>
                             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
@@ -5642,7 +5647,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                       if (false && c.itemType === "songReview") {
                         const album = fetchedAlbums[c.albumId] || albumById(c.albumId);
                         const coverUrl = album && album.coverArtUrl && album.coverArtUrl !== "none" ? album.coverArtUrl.replace("http://", "https://") : null;
-                        const artistName = album ? (album.artist || album.artistName || "") : "";
+                        const artistName = album ? (album.artist || album.artistNameEn || album.artistName || "") : "";
                         const albumTitle = album ? album.title : "";
                         const metaTail = artistName + (albumTitle ? " · " + albumTitle : "");
                         return (
@@ -5836,7 +5841,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                               {c.rating != null && <div style={{ fontSize: 20, fontWeight: 700, color: BLUE, letterSpacing: "-0.01em", lineHeight: 1.1, textAlign: "left" }}>{c.rating}/10</div>}
                               <div style={{ marginTop: 1, textAlign: "left" }}>
                                 <span style={{ fontSize: 14, fontWeight: 700 }}>{album.title}</span>
-                                <span style={{ fontSize: 13, color: MUTE, marginLeft: 6, cursor: "pointer" }} onClick={(e) => { e.stopPropagation(); openArtist(album.artist || album.artistName); }}>{album.artist || album.artistName}</span>
+                                <span style={{ fontSize: 13, color: MUTE, marginLeft: 6, cursor: "pointer" }} onClick={(e) => { e.stopPropagation(); openArtist(album.artist || album.artistNameEn || album.artistName); }}>{album.artist || album.artistNameEn || album.artistName}</span>
                               </div>
                               {c.text && <div style={{ fontSize: 13.5, color: INK, marginTop: 3, lineHeight: 1.5, textAlign: "left" }}><CommentText text={c.text} onOpenProfile={openUserProfile} /></div>}
                               {(c.favTrack || c.leastFavTrack) && (
@@ -6256,7 +6261,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                           onClick={() => {
                             if (n.type === "follow") { openUserProfile(n.fromUsername); }
                             else if (n.type === "album_added") {
-                              if (n.album) setFetchedAlbums((prev) => (prev[n.album.id] ? prev : { ...prev, [n.album.id]: { ...n.album, artist: n.album.artistName || "", year: n.album.releaseYear || null } }));
+                              if (n.album) setFetchedAlbums((prev) => (prev[n.album.id] ? prev : { ...prev, [n.album.id]: { ...n.album, artist: n.album.artistNameEn || n.album.artistName || "", year: n.album.releaseYear || null } }));
                               if (n.reviewId) openAlbum(n.reviewId);
                             }
                             else if (n.reviewId) { openThread(n.reviewId, { name: "notifications" }); }
@@ -6268,10 +6273,10 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                           {n.type === "album_added" ? (
                             <>
                               <div style={{ flexShrink: 0 }}>
-                                <AlbumCover album={n.album ? { ...n.album, artist: n.album.artistName } : {}} size={38} />
+                                <AlbumCover album={n.album ? { ...n.album, artist: n.album.artistNameEn || n.album.artistName } : {}} size={38} />
                               </div>
                               <div style={{ flex: 1, minWidth: 0, fontSize: 14.5, color: "#444", lineHeight: 1.35, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", textAlign: "left" }}>
-                                {n.album ? (<><span style={{ fontWeight: 700, color: INK }}>{n.album.title}</span> by {n.album.artistName}</>) : "an album you requested"}
+                                {n.album ? (<><span style={{ fontWeight: 700, color: INK }}>{n.album.title}</span> by {n.album.artistNameEn || n.album.artistName}</>) : "an album you requested"}
                                 {" "}was added — <span style={{ color: BLUE, fontWeight: 600 }}>rate it now</span>
                               </div>
                             </>
@@ -6341,7 +6346,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                     <div className="ui-sans" style={{ fontSize: 13, fontWeight: 700, letterSpacing: ".14em", textTransform: "uppercase", color: MUTE }}>album of the day · {fmtAotdDate(ev_aotd.date)}</div>
                     <div className="ui-sans" style={{ fontSize: isMobile ? 34 : 44, fontWeight: 700, letterSpacing: "-.02em", lineHeight: 1.08, color: INK, marginTop: 14 }}>{ev_album.title}</div>
                     <div style={{ display: "flex", alignItems: "baseline", gap: 16, marginTop: 10, flexWrap: "wrap" }}>
-                      <span className="ui-sans" style={{ fontSize: 19, color: MUTE }}>{ev_album.artist || ev_album.artistName} · {ev_album.year || ev_album.releaseYear}</span>
+                      <span className="ui-sans" style={{ fontSize: 19, color: MUTE }}>{ev_album.artist || ev_album.artistNameEn || ev_album.artistName} · {ev_album.year || ev_album.releaseYear}</span>
                       <span className="ui-sans" style={{ fontSize: 22, fontWeight: 700, color: BLUE }}>{ev_aotd.staffRating}/10</span>
                     </div>
                     {showDeck && (
@@ -6445,7 +6450,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                     <div style={{ fontSize: 20, fontWeight: 700, color: BLUE, letterSpacing: "-0.01em", lineHeight: 1.1 }}>{rev.rating}/10</div>
                     <div style={{ marginTop: 1 }}>
                       <span style={{ fontSize: 14, fontWeight: 700 }}>{album.title}</span>
-                      <span style={{ fontSize: 13, color: MUTE, marginLeft: 6 }}>{album.artist || album.artistName}</span>
+                      <span style={{ fontSize: 13, color: MUTE, marginLeft: 6 }}>{album.artist || album.artistNameEn || album.artistName}</span>
                     </div>
                     {rev.text && <div style={{ fontSize: 13.5, color: INK, marginTop: 6, lineHeight: 1.5 }}><CommentText text={rev.text} onOpenProfile={openUserProfile} /></div>}
                     {(rev.favTrack || rev.leastFavTrack) && (
@@ -6497,7 +6502,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                   <div key={album.id} onClick={() => openAlbum(album.id, album)} className="sb-cover-wrap" style={{ width: "100%" }}>
                     <AlbumCover album={album} fluid listened={listenStatus[album.id] === "listened"} />
                     <div className="ui-sans" style={{ fontSize: 12.5, fontWeight: 400, marginTop: 6, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", minHeight: "2.6em" }}>{album.title}</div>
-                    <div className="ui-sans" style={{ fontSize: 11, color: MUTE }}>{album.artist || album.artistName}</div>
+                    <div className="ui-sans" style={{ fontSize: 11, color: MUTE }}>{album.artist || album.artistNameEn || album.artistName}</div>
                   </div>
                 ))}
                 {listenedAlbums.length === 0 && <div className="ui-sans" style={{ color: MUTE, fontSize: 13 }}>{queuedKind ? "nothing queued yet." : "nothing listened yet."}</div>}
@@ -6598,7 +6603,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                   <div>
                     <div className="ui-sans" style={{ fontSize: isMobile ? 26 : 34, fontWeight: 400, lineHeight: 1.1, wordBreak: "break-word" }}>{album ? album.title : ""}</div>
                     <div className="ui-sans" style={{ fontSize: 15, color: MUTE, marginTop: 6 }}>
-                      <span style={{ cursor: "pointer", textDecoration: "underline" }} onClick={() => album && openArtist(album.artist || album.artistName)}>{album ? (album.artist || album.artistName) : ""}</span>
+                      <span style={{ cursor: "pointer", textDecoration: "underline" }} onClick={() => album && openArtist(album.artist || album.artistNameEn || album.artistName)}>{album ? (album.artist || album.artistNameEn || album.artistName) : ""}</span>
                       {album && album.year ? ` · ${album.year}` : ""}
                     </div>
                   </div>
@@ -6809,7 +6814,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 info={{ age: user.age, town: user.town, country: user.country, interests: user.interests, mood: user.mood }}
                 stats={{ followers: user.followerCount || 0, following: user.followingCount || 0, listened: viewedUserListenedCount, reviews: userLatest.length }}
                 albums={viewedUserFavorites.map(toAlbum)}
-                reviews={userReviews.slice(0, user.profileTheme === "bubble" ? 3 : 5).map((r) => { const a = fetchedAlbums[r.albumId] || albumById(r.albumId); return { reviewId: r.id, score: r.rating, albumTitle: a && a.title !== "Unknown Album" ? a.title : "", artist: a ? (a.artist || a.artistName || "") : "", body: r.text || "", favoriteTrack: r.favTrack || r.favoriteTrack || "", leastFavoriteTrack: r.leastFavTrack || r.leastFavoriteTrack || "", albumId: r.albumId, album: a, date: r.date }; })}
+                reviews={userReviews.slice(0, user.profileTheme === "bubble" ? 3 : 5).map((r) => { const a = fetchedAlbums[r.albumId] || albumById(r.albumId); return { reviewId: r.id, score: r.rating, albumTitle: a && a.title !== "Unknown Album" ? a.title : "", artist: a ? (a.artist || a.artistNameEn || a.artistName || "") : "", body: r.text || "", favoriteTrack: r.favTrack || r.favoriteTrack || "", leastFavoriteTrack: r.leastFavTrack || r.leastFavoriteTrack || "", albumId: r.albumId, album: a, date: r.date }; })}
                 mixes={viewedUserMixes.map((m) => ({ id: m.id, title: m.title, count: (m.albums || []).length, cover: <MixCoverStack albums={m.albums || []} fetchedAlbums={fetchedAlbums} albumById={albumById} size={user.profileTheme === "bubble" ? 56 : 64} /> }))}
                 queued={viewedUserQueue.map(toAlbum)}
                 isFollowing={!!followState[user.username]}
@@ -6818,7 +6823,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 onOpenAlbum={(id) => openAlbum(id)}
                 onOpenMix={(id) => { const m = viewedUserMixes.find((x) => x.id === id); setView({ name: "albumMixDetail", id, mix: m ? { ...m, owner: user.username } : undefined, from: view }); }}
                 onShowAllReviews={() => setView({ name: "reviewsList", username: user.username, userId: user.id, reviews: userReviews, from: view })}
-                onNeedAlbum={(id) => { if (!fetchedAlbums[id]) { apiFetch(`${BACKEND_URL}/api/albums/${id}`).then((r) => r.json()).then((data) => { if (data.album) { const a = data.album; setFetchedAlbums((prev) => ({ ...prev, [id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } })); } }).catch(() => {}); } }}
+                onNeedAlbum={(id) => { if (!fetchedAlbums[id]) { apiFetch(`${BACKEND_URL}/api/albums/${id}`).then((r) => r.json()).then((data) => { if (data.album) { const a = data.album; setFetchedAlbums((prev) => ({ ...prev, [id]: { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null } })); } }).catch(() => {}); } }}
                 onStatClick={(label) => {
                   if (label === "followers") setShowFollowList({ kind: "followers", userId: user.id, username: user.username });
                   else if (label === "following") setShowFollowList({ kind: "following", userId: user.id, username: user.username });
@@ -6846,13 +6851,13 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 isMobile={isMobile}
                 stats={{ followers: user.followerCount || 0, following: user.followingCount || 0, listened: viewedUserListenedCount, reviews: userLatest.length }}
                 albums={viewedUserFavorites.map((id) => { const a = fetchedAlbums[id] || albumById(id); return { id, title: a ? a.title : "", album: a }; })}
-                reviews={userReviews.slice(0, 3).map((r) => { const a = fetchedAlbums[r.albumId] || albumById(r.albumId); return { reviewId: r.id, score: r.rating, albumTitle: a ? a.title : "", artist: a ? (a.artist || a.artistName || "") : "", body: r.text || "", albumId: r.albumId, album: a, favoriteTrack: r.favoriteTrack || "", renderCover: (size) => { const u = a && a.coverArtUrl && a.coverArtUrl !== "none" ? a.coverArtUrl.replace("http://", "https://") : null; return u ? <img src={u} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <div style={{ width: "100%", height: "100%", background: "#0a3a8a" }} />; } }; })}
+                reviews={userReviews.slice(0, 3).map((r) => { const a = fetchedAlbums[r.albumId] || albumById(r.albumId); return { reviewId: r.id, score: r.rating, albumTitle: a ? a.title : "", artist: a ? (a.artist || a.artistNameEn || a.artistName || "") : "", body: r.text || "", albumId: r.albumId, album: a, favoriteTrack: r.favoriteTrack || "", renderCover: (size) => { const u = a && a.coverArtUrl && a.coverArtUrl !== "none" ? a.coverArtUrl.replace("http://", "https://") : null; return u ? <img src={u} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <div style={{ width: "100%", height: "100%", background: "#0a3a8a" }} />; } }; })}
                 initialDrawing={user.profileDrawing}
                 mixes={viewedUserMixes.map((m) => ({ id: m.id, title: m.title, count: (m.albums || []).length, cover: <MixCoverStack albums={m.albums || []} fetchedAlbums={fetchedAlbums} albumById={albumById} size={64} /> }))}
                 queued={viewedUserQueue.map((id) => { const a = fetchedAlbums[id] || albumById(id); return { id, title: a && a.title !== "Unknown Album" ? a.title : "", album: a }; })}
                 onOpenMix={(id) => { const m = viewedUserMixes.find((x) => x.id === id); setView({ name: "albumMixDetail", id, mix: m ? { ...m, owner: user.username } : undefined, from: view }); }}
                 onShowAllReviews={() => setView({ name: "reviewsList", username: user.username, userId: user.id, reviews: userReviews, from: view })}
-                onNeedAlbum={(id) => { if (!fetchedAlbums[id]) { apiFetch(`${BACKEND_URL}/api/albums/${id}`).then((r) => r.json()).then((data) => { if (data.album) { const a = data.album; setFetchedAlbums((prev) => ({ ...prev, [id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } })); } }).catch(() => {}); } }}
+                onNeedAlbum={(id) => { if (!fetchedAlbums[id]) { apiFetch(`${BACKEND_URL}/api/albums/${id}`).then((r) => r.json()).then((data) => { if (data.album) { const a = data.album; setFetchedAlbums((prev) => ({ ...prev, [id]: { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null } })); } }).catch(() => {}); } }}
                 onOpenAlbum={(id) => openAlbum(id)}
                 onOpenReview={openProfileReview}
                 onShowAllQueued={() => setView({ name: "listenedList", kind: "queued", username: user.username, userId: user.id, listenedIds: viewedUserQueue, from: view })}
@@ -7019,7 +7024,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                           </div>
                           <div style={{ marginTop: 1, textAlign: "left" }}>
                             <span style={{ fontSize: 14, fontWeight: 700 }}>{album.title}</span>
-                            <span style={{ fontSize: 13, color: MUTE, marginLeft: 6, cursor: "pointer" }} onClick={(e) => { e.stopPropagation(); openArtist(album.artist || album.artistName); }}>{album.artist || album.artistName}</span>
+                            <span style={{ fontSize: 13, color: MUTE, marginLeft: 6, cursor: "pointer" }} onClick={(e) => { e.stopPropagation(); openArtist(album.artist || album.artistNameEn || album.artistName); }}>{album.artist || album.artistNameEn || album.artistName}</span>
                           </div>
                           {r.text && <div style={{ fontSize: 13.5, color: INK, marginTop: 6, lineHeight: 1.5, textAlign: "left" }}><CommentText text={r.text} onOpenProfile={openUserProfile} /></div>}
                         </div>
@@ -7097,17 +7102,24 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               <ChevronLeft size={14} /> browse
             </div>
             <div style={{ marginBottom: 28 }}>
-              <div className="ui-sans" style={{ fontSize: 28, fontWeight: 700, letterSpacing: "-0.01em", lineHeight: 1.2 }}>{view.artistName}</div>
-              {artistAliases.length > 0 && (
-                <div className="ui-sans" style={{ fontSize: 13, color: MUTE, marginTop: 4 }}>
-                  also known as {artistAliases.join(", ")}
-                </div>
+              <div className="ui-sans" style={{ fontSize: 28, fontWeight: 700, letterSpacing: "-0.01em", lineHeight: 1.2 }}>{artistNames.en || view.artistName}</div>
+              {artistNames.en && artistNames.native && (
+                <div className="ui-sans" style={{ fontSize: 15, color: MUTE, marginTop: 2 }}>{artistNames.native}</div>
               )}
+              {(() => {
+                const shown = new Set([artistNames.en, artistNames.native, view.artistName].filter(Boolean).map((x) => x.toLowerCase()));
+                const aka = artistAliases.filter((x) => !shown.has(String(x).toLowerCase()));
+                return aka.length > 0 && (
+                  <div className="ui-sans" style={{ fontSize: 13, color: MUTE, marginTop: 4 }}>
+                    also known as {aka.join(", ")}
+                  </div>
+                );
+              })()}
               {!artistLoading && (
                 <div className="ui-sans" style={{ fontSize: 13, color: MUTE, marginTop: 6 }}>
                   {artistAlbums.length} release{artistAlbums.length !== 1 ? "s" : ""}
                   {" · "}
-                  <span onClick={() => openRequestAlbum({ artistName: view.artistName })} style={{ color: BLUE, cursor: "pointer" }}>missing one? request it</span>
+                  <span onClick={() => openRequestAlbum({ artistName: artistNames.en || view.artistName })} style={{ color: BLUE, cursor: "pointer" }}>missing one? request it</span>
                 </div>
               )}
             </div>
@@ -7377,7 +7389,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                     </div>
                     <div style={{ marginTop: 9 }}>
                       <div className="ui-sans" style={{ fontSize: 13.5, fontWeight: 400, lineHeight: 1.3, wordBreak: "break-word", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", minHeight: "2.6em" }}>{album.title}</div>
-                      <div className="ui-sans" style={{ fontSize: 12, color: MUTE, marginTop: 2, wordBreak: "break-word", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{album.artist || album.artistName}{(album.year || album.releaseYear) ? ` · ${album.year || album.releaseYear}` : ""}</div>
+                      <div className="ui-sans" style={{ fontSize: 12, color: MUTE, marginTop: 2, wordBreak: "break-word", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{album.artist || album.artistNameEn || album.artistName}{(album.year || album.releaseYear) ? ` · ${album.year || album.releaseYear}` : ""}</div>
                     </div>
                   </div>
                 );
@@ -7443,9 +7455,12 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 <div style={{ flex: 1, width: "100%", textAlign: isMobile ? "center" : "left" }}>
                   <div className="ui-sans" style={{ fontSize: isMobile ? 20 : 24, fontWeight: 400, lineHeight: 1.2, wordBreak: "break-word" }}>{album.title}</div>
                   <div className="ui-sans" style={{ fontSize: 14, color: MUTE, marginTop: 4 }}>
-                    <span style={{ cursor: "pointer", textDecoration: "underline" }} onClick={() => openArtist(album.artist || album.artistName)}>{album.artist || album.artistName}</span>
+                    <span style={{ cursor: "pointer", textDecoration: "underline" }} onClick={() => openArtist(album.artistName || album.artist)}>{album.artistNameEn || album.artist || album.artistName}</span>
                     {album.year ? ` · ${album.year}` : ""}
                   </div>
+                  {album.artistNameEn && album.artistName && album.artistNameEn !== album.artistName && (
+                    <div className="ui-sans" style={{ fontSize: 12.5, color: MUTE, marginTop: 2 }}>{album.artistName}</div>
+                  )}
 
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 16, justifyContent: isMobile ? "center" : "flex-start" }}>
                     <button
@@ -7717,7 +7732,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                         </div>
                         <div className="ui-sans" style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 14, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{album.title}</div>
-                          <div style={{ fontSize: 12, color: MUTE }}>{album.artist || album.artistName}</div>
+                          <div style={{ fontSize: 12, color: MUTE }}>{album.artist || album.artistNameEn || album.artistName}</div>
                         </div>
                         {yourScore !== undefined && <span className="ui-sans" style={{ fontSize: 11, fontWeight: 700, color: MUTE, background: darkMode ? "#242c42" : "#f2f2f3", padding: "3px 8px", flexShrink: 0 }}>you {yourScore.toFixed(1)}</span>}
                         <span className="ui-sans" style={{ fontSize: 15, fontWeight: 800, color: BLUE, width: 34, textAlign: "right", flexShrink: 0 }}>{r.rating.toFixed(1)}</span>
@@ -7782,7 +7797,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                           </div>
                           <div className="ui-sans" style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontSize: 15, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{album.title}</div>
-                            <div style={{ fontSize: 13, color: MUTE }}>{album.artist || album.artistName}</div>
+                            <div style={{ fontSize: 13, color: MUTE }}>{album.artist || album.artistNameEn || album.artistName}</div>
                           </div>
                           <div style={{ width: 44, height: 44, flexShrink: 0 }}>
                             <StatsMascot mood={moodForScore(r.rating)} size={44} />
@@ -8134,7 +8149,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                   .then((d) => {
                     if (d.album) {
                       const a = d.album;
-                      setFetchedAlbums((prev) => ({ ...prev, [id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } }));
+                      setFetchedAlbums((prev) => ({ ...prev, [id]: { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null } }));
                     }
                   })
                   .catch(() => {});
@@ -8243,14 +8258,14 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             isMobile={isMobile}
             stats={{ followers: profileStats.followers, following: profileStats.following, listened: listenLoaded ? listenedCount : (cachedCounts.listened ?? listenedCount), reviews: reviewsLoaded ? reviews.length : (cachedCounts.reviews ?? reviews.length) }}
             albums={favorites.map((id) => { const a = fetchedAlbums[id] || albumById(id); return { id, title: a ? a.title : "", album: a }; })}
-            reviews={[...reviews].sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : (a.id < b.id ? 1 : -1))).slice(0, 3).map((r) => { const a = fetchedAlbums[r.albumId] || albumById(r.albumId); return { reviewId: r.id, score: r.rating, albumTitle: a ? a.title : "", artist: a ? (a.artist || a.artistName || "") : "", body: r.text || r.reviewText || r.body || "", albumId: r.albumId, album: a, favoriteTrack: r.favoriteTrack || "", renderCover: (size) => { const u = a && a.coverArtUrl && a.coverArtUrl !== "none" ? a.coverArtUrl.replace("http://", "https://") : null; return u ? <img src={u} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <div style={{ width: "100%", height: "100%", background: "#0a3a8a" }} />; } }; })}
+            reviews={[...reviews].sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : (a.id < b.id ? 1 : -1))).slice(0, 3).map((r) => { const a = fetchedAlbums[r.albumId] || albumById(r.albumId); return { reviewId: r.id, score: r.rating, albumTitle: a ? a.title : "", artist: a ? (a.artist || a.artistNameEn || a.artistName || "") : "", body: r.text || r.reviewText || r.body || "", albumId: r.albumId, album: a, favoriteTrack: r.favoriteTrack || "", renderCover: (size) => { const u = a && a.coverArtUrl && a.coverArtUrl !== "none" ? a.coverArtUrl.replace("http://", "https://") : null; return u ? <img src={u} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <div style={{ width: "100%", height: "100%", background: "#0a3a8a" }} />; } }; })}
             initialDrawing={profile.profileDrawing}
             mixes={albumMixes.filter((m) => m.isPublic !== false).map((m) => ({ id: m.id, title: m.title, count: m.albums.length, cover: <MixCoverStack albums={m.albums} fetchedAlbums={fetchedAlbums} albumById={albumById} size={64} /> }))}
             queued={Object.entries(listenStatus).filter(([, s]) => s === "want_to_listen").map(([id]) => { const a = fetchedAlbums[id] || albumById(id); return { id, title: a && a.title !== "Unknown Album" ? a.title : "", album: a }; })}
             onOpenMix={(id) => setView({ name: "albumMixDetail", id, from: view })}
             onShowAllReviews={() => setView({ name: "reviewsList", username: profile.username, userId: profile.id, reviews: mergeLatest(reviews, myRelistens), isOwn: true, from: view })}
             onShowAllQueued={() => setView({ name: "albumList", filter: "want_to_listen" })}
-            onNeedAlbum={(id) => { if (!fetchedAlbums[id]) { apiFetch(`${BACKEND_URL}/api/albums/${id}`).then((r) => r.json()).then((data) => { if (data.album) { const a = data.album; setFetchedAlbums((prev) => ({ ...prev, [id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } })); } }).catch(() => {}); } }}
+            onNeedAlbum={(id) => { if (!fetchedAlbums[id]) { apiFetch(`${BACKEND_URL}/api/albums/${id}`).then((r) => r.json()).then((data) => { if (data.album) { const a = data.album; setFetchedAlbums((prev) => ({ ...prev, [id]: { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null } })); } }).catch(() => {}); } }}
             onSaveDrawing={(dataUrl) => saveProfileField({ profileDrawing: dataUrl }, "Drawing saved")}
             onOpenSettings={openSettings}
             onOpenAlbum={(id) => openAlbum(id)}
@@ -8276,11 +8291,11 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             accent={BLUE}
             stats={{ followers: profileStats.followers, following: profileStats.following, listened: listenLoaded ? listenedCount : (cachedCounts.listened ?? listenedCount), reviews: reviewsLoaded ? reviews.length : (cachedCounts.reviews ?? reviews.length) }}
             albums={favorites.map((id) => { const a = fetchedAlbums[id] || albumById(id); return { id, title: a && a.title !== "Unknown Album" ? a.title : "", album: a }; })}
-            reviews={[...reviews].sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : (a.id < b.id ? 1 : -1))).slice(0, 3).map((r) => { const a = fetchedAlbums[r.albumId] || albumById(r.albumId); return { reviewId: r.id, score: r.rating, albumTitle: a && a.title !== "Unknown Album" ? a.title : "", artist: a ? (a.artist || a.artistName || "") : "", body: r.text || r.reviewText || r.body || "", favoriteTrack: r.favTrack || r.favoriteTrack || "", leastFavoriteTrack: r.leastFavTrack || r.leastFavoriteTrack || "", albumId: r.albumId, album: a, date: r.date || r.createdAt }; })}
+            reviews={[...reviews].sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : (a.id < b.id ? 1 : -1))).slice(0, 3).map((r) => { const a = fetchedAlbums[r.albumId] || albumById(r.albumId); return { reviewId: r.id, score: r.rating, albumTitle: a && a.title !== "Unknown Album" ? a.title : "", artist: a ? (a.artist || a.artistNameEn || a.artistName || "") : "", body: r.text || r.reviewText || r.body || "", favoriteTrack: r.favTrack || r.favoriteTrack || "", leastFavoriteTrack: r.leastFavTrack || r.leastFavoriteTrack || "", albumId: r.albumId, album: a, date: r.date || r.createdAt }; })}
             userId={profile.id || authUser?.id}
             isOwn={true}
             onRemoveFavorite={(id) => toggleFavorite(id)}
-            onAddFavorite={(album) => { if (favorites.includes(album.id)) { flash("Already in your top 3"); return; } toggleFavorite(album.id); setFetchedAlbums((prev) => ({ ...prev, [album.id]: { ...album, artist: album.artistName || album.artist || "", year: album.releaseYear || album.year || null } })); }}
+            onAddFavorite={(album) => { if (favorites.includes(album.id)) { flash("Already in your top 3"); return; } toggleFavorite(album.id); setFetchedAlbums((prev) => ({ ...prev, [album.id]: { ...album, artist: album.artistNameEn || album.artistName || album.artist || "", year: album.releaseYear || album.year || null } })); }}
             onDeleteReview={(r) => deleteReview(r.albumId)}
             onOpenBadges={() => setView({ name: "badges", userId: profile.id || authUser?.id, username: profile.username, displayName: profile.displayName, from: view })}
             onShowAllReviews={() => setView({ name: "reviewsList", username: profile.username, userId: profile.id, reviews: mergeLatest(reviews, myRelistens), isOwn: true, from: view })}
@@ -8291,7 +8306,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             onOpenMix={(id) => setView({ name: "albumMixDetail", id, from: view })}
             onShowAllQueued={() => setView({ name: "albumList", filter: "want_to_listen" })}
             onOpenAlbum={(id) => openAlbum(id)}
-            onNeedAlbum={(id) => { if (!fetchedAlbums[id]) { apiFetch(`${BACKEND_URL}/api/albums/${id}`).then((r) => r.json()).then((data) => { if (data.album) { const a = data.album; setFetchedAlbums((prev) => ({ ...prev, [id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } })); } }).catch(() => {}); } }}
+            onNeedAlbum={(id) => { if (!fetchedAlbums[id]) { apiFetch(`${BACKEND_URL}/api/albums/${id}`).then((r) => r.json()).then((data) => { if (data.album) { const a = data.album; setFetchedAlbums((prev) => ({ ...prev, [id]: { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null } })); } }).catch(() => {}); } }}
             onStatClick={(label) => {
               if (label === "followers") setShowFollowList({ kind: "followers", userId: authUser?.id, username: profile.username });
               else if (label === "following") setShowFollowList({ kind: "following", userId: authUser?.id, username: profile.username });
@@ -8316,7 +8331,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             pageBg={profile.pageBackground || ""}
             stats={{ followers: profileStats.followers, following: profileStats.following, listened: listenLoaded ? listenedCount : (cachedCounts.listened ?? listenedCount), reviews: reviewsLoaded ? reviews.length : (cachedCounts.reviews ?? reviews.length) }}
             albums={favorites.map((id) => { const a = fetchedAlbums[id] || albumById(id); return { id, title: a && a.title !== "Unknown Album" ? a.title : "", album: a }; })}
-            reviews={[...reviews].sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : (a.id < b.id ? 1 : -1))).slice(0, 5).map((r) => { const a = fetchedAlbums[r.albumId] || albumById(r.albumId); return { reviewId: r.id, score: r.rating, albumTitle: a && a.title !== "Unknown Album" ? a.title : "", artist: a ? (a.artist || a.artistName || "") : "", body: r.text || r.reviewText || r.body || "", favoriteTrack: r.favTrack || r.favoriteTrack || "", leastFavoriteTrack: r.leastFavTrack || r.leastFavoriteTrack || "", albumId: r.albumId, album: a, date: r.date || r.createdAt }; })}
+            reviews={[...reviews].sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : (a.id < b.id ? 1 : -1))).slice(0, 5).map((r) => { const a = fetchedAlbums[r.albumId] || albumById(r.albumId); return { reviewId: r.id, score: r.rating, albumTitle: a && a.title !== "Unknown Album" ? a.title : "", artist: a ? (a.artist || a.artistNameEn || a.artistName || "") : "", body: r.text || r.reviewText || r.body || "", favoriteTrack: r.favTrack || r.favoriteTrack || "", leastFavoriteTrack: r.leastFavTrack || r.leastFavoriteTrack || "", albumId: r.albumId, album: a, date: r.date || r.createdAt }; })}
             mixes={albumMixes.filter((m) => m.isPublic !== false).map((m) => ({ id: m.id, title: m.title, count: m.albums.length, cover: <MixCoverStack albums={m.albums} fetchedAlbums={fetchedAlbums} albumById={albumById} size={64} /> }))}
             queued={Object.entries(listenStatus).filter(([, s]) => s === "want_to_listen").map(([id]) => { const a = fetchedAlbums[id] || albumById(id); return { id, title: a && a.title !== "Unknown Album" ? a.title : "", album: a }; })}
             onOpenSettings={openSettings}
@@ -8325,8 +8340,8 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
             onShowAllReviews={() => setView({ name: "reviewsList", username: profile.username, userId: profile.id, reviews: mergeLatest(reviews, myRelistens), isOwn: true, from: view })}
             onOpenAlbum={(id) => openAlbum(id)}
             onRemoveFavorite={(id) => toggleFavorite(id)}
-            onAddFavorite={(album) => { if (favorites.includes(album.id)) { flash("Already in your top 3"); return; } toggleFavorite(album.id); setFetchedAlbums((prev) => ({ ...prev, [album.id]: { ...album, artist: album.artistName || album.artist || "", year: album.releaseYear || album.year || null } })); }}
-            onNeedAlbum={(id) => { if (!fetchedAlbums[id]) { apiFetch(`${BACKEND_URL}/api/albums/${id}`).then((r) => r.json()).then((data) => { if (data.album) { const a = data.album; setFetchedAlbums((prev) => ({ ...prev, [id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } })); } }).catch(() => {}); } }}
+            onAddFavorite={(album) => { if (favorites.includes(album.id)) { flash("Already in your top 3"); return; } toggleFavorite(album.id); setFetchedAlbums((prev) => ({ ...prev, [album.id]: { ...album, artist: album.artistNameEn || album.artistName || album.artist || "", year: album.releaseYear || album.year || null } })); }}
+            onNeedAlbum={(id) => { if (!fetchedAlbums[id]) { apiFetch(`${BACKEND_URL}/api/albums/${id}`).then((r) => r.json()).then((data) => { if (data.album) { const a = data.album; setFetchedAlbums((prev) => ({ ...prev, [id]: { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null } })); } }).catch(() => {}); } }}
             onStatClick={(label) => {
               if (label === "followers") setShowFollowList({ kind: "followers", userId: authUser?.id, username: profile.username });
               else if (label === "following") setShowFollowList({ kind: "following", userId: authUser?.id, username: profile.username });
@@ -8516,7 +8531,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                         onPick={(album) => {
                           if (favorites.includes(album.id)) { flash("Already in your top 3"); return; }
                           toggleFavorite(album.id);
-                          setFetchedAlbums((prev) => ({ ...prev, [album.id]: { ...album, artist: album.artistName || album.artist || "", year: album.releaseYear || album.year || null } }));
+                          setFetchedAlbums((prev) => ({ ...prev, [album.id]: { ...album, artist: album.artistNameEn || album.artistName || album.artist || "", year: album.releaseYear || album.year || null } }));
                           setShowFavPicker(false);
                         }}
                         onCancel={() => setShowFavPicker(false)}
@@ -8553,7 +8568,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                       .then((data) => {
                         if (data.album) {
                           const a = data.album;
-                          setFetchedAlbums((prev) => ({ ...prev, [id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } }));
+                          setFetchedAlbums((prev) => ({ ...prev, [id]: { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null } }));
                         }
                       })
                       .catch(() => {});
@@ -8608,7 +8623,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                         return;
                       }
                       toggleFavorite(album.id);
-                      setFetchedAlbums((prev) => ({ ...prev, [album.id]: { ...album, artist: album.artistName || album.artist || "", year: album.releaseYear || album.year || null } }));
+                      setFetchedAlbums((prev) => ({ ...prev, [album.id]: { ...album, artist: album.artistNameEn || album.artistName || album.artist || "", year: album.releaseYear || album.year || null } }));
                       setShowFavPicker(false);
                     }}
                     onCancel={() => setShowFavPicker(false)}
@@ -8651,7 +8666,7 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                         </div>
                         <div style={{ marginTop: 1, textAlign: "left" }}>
                           <span style={{ fontSize: 14, fontWeight: 700 }}>{album.title}</span>
-                          <span style={{ fontSize: 13, color: MUTE, marginLeft: 6, cursor: "pointer" }} onClick={(e) => { e.stopPropagation(); openArtist(album.artist || album.artistName); }}>{album.artist || album.artistName}</span>
+                          <span style={{ fontSize: 13, color: MUTE, marginLeft: 6, cursor: "pointer" }} onClick={(e) => { e.stopPropagation(); openArtist(album.artist || album.artistNameEn || album.artistName); }}>{album.artist || album.artistNameEn || album.artistName}</span>
                         </div>
                         {r.text && <div style={{ fontSize: 13.5, color: INK, marginTop: 6, lineHeight: 1.5, textAlign: "left" }}><CommentText text={r.text} onOpenProfile={openUserProfile} /></div>}
                         {(r.favTrack || r.leastFavTrack) && (
@@ -8911,7 +8926,7 @@ function ReviewsGrid({ username, reviews, getAlbum, sort, onSort, onOpen, onOpen
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
                   <div style={{ fontSize: isMobile ? 12 : 14, fontWeight: 700, lineHeight: 1.25, color: ink, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{album.title}</div>
-                  <div style={{ fontSize: isMobile ? 11 : 13, color: GRAY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{album.artist || album.artistName}</div>
+                  <div style={{ fontSize: isMobile ? 11 : 13, color: GRAY, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{album.artist || album.artistNameEn || album.artistName}</div>
                 </div>
                 {r.text && (
                   <div style={{ fontSize: isMobile ? 11 : 13, lineHeight: 1.4, color: ink, display: "-webkit-box", WebkitLineClamp: isMobile ? 2 : 3, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{r.text}</div>
@@ -9237,7 +9252,7 @@ function NewsTab({ openAlbum, fetchedAlbums, albumById, setFetchedAlbums, isAdmi
         const mergeMixAlbums = (mix) => {
           const merged = {};
           (mix.albums || []).forEach((it) => {
-            if (it && it.album) merged[it.album.id] = { ...it.album, artist: it.album.artistName || "", year: it.album.releaseYear || null };
+            if (it && it.album) merged[it.album.id] = { ...it.album, artist: it.album.artistNameEn || it.album.artistName || "", year: it.album.releaseYear || null };
           });
           if (Object.keys(merged).length) setFetchedAlbums((prev) => ({ ...merged, ...prev }));
         };
@@ -9253,7 +9268,7 @@ function NewsTab({ openAlbum, fetchedAlbums, albumById, setFetchedAlbums, isAdmi
         }
         if (data.aotd && data.aotd.album) {
           const a = data.aotd.album;
-          setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } }));
+          setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null } }));
         }
       })
       .catch(() => {})
@@ -9264,7 +9279,7 @@ function NewsTab({ openAlbum, fetchedAlbums, albumById, setFetchedAlbums, isAdmi
         if (data.items) {
           setAllAotd(data.items);
           data.items.forEach((item) => {
-            if (item.album) setFetchedAlbums((prev) => ({ ...prev, [item.album.id]: { ...item.album, artist: item.album.artistName || "", year: item.album.releaseYear || null } }));
+            if (item.album) setFetchedAlbums((prev) => ({ ...prev, [item.album.id]: { ...item.album, artist: item.album.artistNameEn || item.album.artistName || "", year: item.album.releaseYear || null } }));
           });
         }
       })
@@ -9280,14 +9295,14 @@ function NewsTab({ openAlbum, fetchedAlbums, albumById, setFetchedAlbums, isAdmi
       setAotd(d1.aotd || null);
       if (d1.aotd && d1.aotd.album) {
         const a = d1.aotd.album;
-        setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } }));
+        setFetchedAlbums((prev) => ({ ...prev, [a.id]: { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null } }));
       }
       const r2 = await apiFetch(BACKEND_URL + "/api/news/aotd");
       const d2 = await r2.json();
       if (d2.items) {
         setAllAotd(d2.items);
         d2.items.forEach((item) => {
-          if (item.album) setFetchedAlbums((prev) => ({ ...prev, [item.album.id]: { ...item.album, artist: item.album.artistName || "", year: item.album.releaseYear || null } }));
+          if (item.album) setFetchedAlbums((prev) => ({ ...prev, [item.album.id]: { ...item.album, artist: item.album.artistNameEn || item.album.artistName || "", year: item.album.releaseYear || null } }));
         });
       }
     } catch (e) {}
@@ -9339,7 +9354,7 @@ function NewsTab({ openAlbum, fetchedAlbums, albumById, setFetchedAlbums, isAdmi
       const data = await res.json();
       if (data.item) {
         setAotd(data.item);
-        if (data.item.album) setFetchedAlbums((prev) => ({ ...prev, [data.item.album.id]: { ...data.item.album, artist: data.item.album.artistName || "", year: data.item.album.releaseYear || null } }));
+        if (data.item.album) setFetchedAlbums((prev) => ({ ...prev, [data.item.album.id]: { ...data.item.album, artist: data.item.album.artistNameEn || data.item.album.artistName || "", year: data.item.album.releaseYear || null } }));
       }
       await refreshAotd();
       setAotdIndex(0);
@@ -9481,7 +9496,7 @@ function NewsTab({ openAlbum, fetchedAlbums, albumById, setFetchedAlbums, isAdmi
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="ui-sans" style={{ fontSize: 20, fontWeight: 800, color: BLUE, lineHeight: 1, letterSpacing: "-0.01em" }}>{viewAotd.staffRating}/10</div>
-            <div className="ui-sans" style={{ fontSize: 14, fontWeight: 800, marginTop: 6 }}>{viewAotdAlbum.title} <span style={{ fontWeight: 400, color: MUTE }}>{viewAotdAlbum.artist || viewAotdAlbum.artistName} · {viewAotdAlbum.year || viewAotdAlbum.releaseYear}</span></div>
+            <div className="ui-sans" style={{ fontSize: 14, fontWeight: 800, marginTop: 6 }}>{viewAotdAlbum.title} <span style={{ fontWeight: 400, color: MUTE }}>{viewAotdAlbum.artist || viewAotdAlbum.artistNameEn || viewAotdAlbum.artistName} · {viewAotdAlbum.year || viewAotdAlbum.releaseYear}</span></div>
             <p className="ui-sans" style={{ fontSize: 13.5, lineHeight: 1.5, color: "#333", margin: "6px 0 0" }}>{renderBold(viewAotd.pullQuote)}</p>
             <div style={{ marginTop: 14, paddingTop: 12, borderTop: `1px solid ${LINE}`, display: "flex", gap: 10, flexWrap: "wrap" }}>
               <button className="sb-btn ui-sans" style={{ fontSize: 13, fontWeight: 400, cursor: "pointer", background: "transparent", color: BLUE, border: `1px solid ${BLUE}`, borderRadius: 0, padding: "10px 18px" }} onClick={() => openAlbum(viewAotd.albumId)}>join the conversation</button>
@@ -9578,7 +9593,7 @@ function NewsTab({ openAlbum, fetchedAlbums, albumById, setFetchedAlbums, isAdmi
               onPick={(album) => {
                 const ids = intAlbumIds.split(",").map((x) => x.trim()).filter(Boolean);
                 if (!ids.includes(album.id)) setIntAlbumIds([...ids, album.id].join(","));
-                setFetchedAlbums((prev) => ({ ...prev, [album.id]: { ...album, artist: album.artistName || album.artist || "", year: album.releaseYear || album.year || null } }));
+                setFetchedAlbums((prev) => ({ ...prev, [album.id]: { ...album, artist: album.artistNameEn || album.artistName || album.artist || "", year: album.releaseYear || album.year || null } }));
               }}
             />
           </div>
@@ -9603,7 +9618,7 @@ function NewsTab({ openAlbum, fetchedAlbums, albumById, setFetchedAlbums, isAdmi
           const firstId = albumIds[0];
           const fAlb = firstId ? (fetchedAlbums[firstId] || albumById(firstId)) : null;
           if (firstId && !fetchedAlbums[firstId] && (!fAlb || fAlb.title === "Unknown Album")) {
-            apiFetch(`${BACKEND_URL}/api/albums/${firstId}`).then((r) => r.json()).then((d) => { if (d.album) { const a = d.album; setFetchedAlbums((prev) => ({ ...prev, [firstId]: { ...a, artist: a.artistName || "", year: a.releaseYear || null } })); } }).catch(() => {});
+            apiFetch(`${BACKEND_URL}/api/albums/${firstId}`).then((r) => r.json()).then((d) => { if (d.album) { const a = d.album; setFetchedAlbums((prev) => ({ ...prev, [firstId]: { ...a, artist: a.artistNameEn || a.artistName || "", year: a.releaseYear || null } })); } }).catch(() => {});
           }
           const ivCover = fAlb && fAlb.coverArtUrl ? fAlb.coverArtUrl.replace("http://", "https://") : null;
           const ivPhoto = interview.artistPhoto || (fAlb && fAlb.coverArtUrl ? fAlb.coverArtUrl.replace("http://", "https://") : null);
@@ -9647,7 +9662,7 @@ function NewsTab({ openAlbum, fetchedAlbums, albumById, setFetchedAlbums, isAdmi
               )}
               {firstId && (() => {
                   const t = fAlb && fAlb.title && fAlb.title !== "Unknown Album" ? fAlb.title : "";
-                  const ar = fAlb ? (fAlb.artist || fAlb.artistName || "") : "";
+                  const ar = fAlb ? (fAlb.artist || fAlb.artistNameEn || fAlb.artistName || "") : "";
                   const label = t ? `review ${t}${ar ? " by " + ar : ""}. join the conversation →` : "join the conversation →";
                   return (
                     <div onClick={() => openAlbum(firstId)}
@@ -9721,7 +9736,7 @@ function AlbumSearchPicker({ onPick, onCancel, placeholder = "search for the alb
         .then((data) => {
           const albums = (data.albums || []).map((a) => ({
             ...a,
-            artist: a.artistName || a.artist || "",
+            artist: a.artistNameEn || a.artistName || a.artist || "",
             year: a.releaseYear || a.year || null,
           }));
           setResults(albums);
@@ -9927,7 +9942,7 @@ function generateShareCardBlob({ kind, album, username, rating, questionText }) 
     canvas.height = H;
     const ctx = canvas.getContext("2d");
     const user = `@${(username || "").toLowerCase()}`;
-    const artistYear = (album.artist || album.artistName || "") + (album.year || album.releaseYear ? ` · ${album.year || album.releaseYear}` : "");
+    const artistYear = (album.artist || album.artistNameEn || album.artistName || "") + (album.year || album.releaseYear ? ` · ${album.year || album.releaseYear}` : "");
 
     // Cover art in a rounded square, or a blue headphone placeholder.
     function drawCover(img, x, y, size, r) {
@@ -10272,7 +10287,7 @@ function AdminAlbumForm({ onAdded }) {
       });
       const data = await res.json();
       if (!data.album) { setError(data.error || "Failed to create album"); setSaving(false); return; }
-      const album = { ...data.album, artist: data.album.artistName, year: data.album.releaseYear };
+      const album = { ...data.album, artist: data.album.artistNameEn || data.album.artistName, year: data.album.releaseYear };
 
       // 2. Upload cover if provided — compressed so it stays well under the body limit
       if (coverFile && data.album.id) {
@@ -11473,7 +11488,7 @@ function DmShareCard({ attachment, isOwn, onOpenAlbum, onOpenMix }) {
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 10.5, fontWeight: 700, color: BLUE, textTransform: "uppercase", letterSpacing: "0.08em" }}>album</div>
           <div style={{ fontSize: 14, fontWeight: 700, color: INK, lineHeight: 1.3 }}>{al.title}</div>
-          <div style={{ fontSize: 12.5, color: MUTE }}>{al.artistName}{al.releaseYear ? ` · ${al.releaseYear}` : ""}</div>
+          <div style={{ fontSize: 12.5, color: MUTE }}>{al.artistNameEn || al.artistName}{al.releaseYear ? ` · ${al.releaseYear}` : ""}</div>
         </div>
       </div>
     );
@@ -12521,7 +12536,7 @@ function ChannelProfile({ onOpenReview, displayName, username, bio, isMobile, is
                 <div style={{ aspectRatio: "1/1", overflow: "hidden", background: "#e4e9f0" }}>{renderAlbumCover(a)}</div>
               </div>
               <div style={{ marginTop: 4, fontSize: 12 }}><A onClick={() => onOpenAlbum(a.id)} style={{ fontWeight: 700 }}>{a.title || "…"}</A></div>
-              {a.album && (a.album.artist || a.album.artistName) && <div style={{ fontSize: 12, color: "#666", overflowWrap: "anywhere" }}>{a.album.artist || a.album.artistName}</div>}
+              {a.album && (a.album.artist || a.album.artistNameEn || a.album.artistName) && <div style={{ fontSize: 12, color: "#666", overflowWrap: "anywhere" }}>{a.album.artist || a.album.artistNameEn || a.album.artistName}</div>}
               {isOwn && onRemoveFavorite && <div role="button" title="Remove" onClick={(e) => { e.stopPropagation(); onRemoveFavorite(a.id); }} style={{ position: "absolute", top: -6, right: -6, width: 18, height: 18, borderRadius: "50%", background: "#c0392b", color: "#fff", fontSize: 12, lineHeight: "16px", textAlign: "center", border: "1px solid #fff", cursor: "pointer" }}>×</div>}
             </div>
           );
