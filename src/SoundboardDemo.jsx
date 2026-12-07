@@ -980,7 +980,9 @@ function ActivityFeed({
   return (
     <div className="ui-sans" style={{ textAlign: "left" }}>
       {/* filter chips */}
-      <div style={{ display: "flex", gap: isMobile ? 5 : 8, flexWrap: isMobile ? "nowrap" : "wrap", overflowX: isMobile ? "auto" : undefined, scrollbarWidth: "none", marginBottom: isMobile ? 10 : 20 }}>
+      {/* On phones the tabs share the row evenly (count on a second line), so
+          all of them — qotd included — fit without sideways scrolling. */}
+      <div style={{ display: "flex", gap: isMobile ? 4 : 8, flexWrap: isMobile ? "nowrap" : "wrap", marginBottom: isMobile ? 10 : 20 }}>
         {chips.map((c) => {
           const active = filter === c.key;
           return (
@@ -989,18 +991,25 @@ function ActivityFeed({
               onClick={() => onFilter(c.key)}
               style={{
                 fontFamily: "inherit",
-                fontSize: isMobile ? 12 : 13,
+                fontSize: isMobile ? 11.5 : 13,
                 cursor: "pointer",
-                padding: isMobile ? "5px 9px" : "6px 14px",
+                padding: isMobile ? "5px 2px" : "6px 14px",
                 borderRadius: 0,
                 whiteSpace: "nowrap",
-                flexShrink: 0,
+                ...(isMobile ? { flex: "1 1 0", minWidth: 0, textAlign: "center", lineHeight: 1.25 } : { flexShrink: 0 }),
                 background: active ? "#111" : "transparent",
                 color: active ? "#fff" : "#555",
                 border: active ? "1px solid #111" : "1px solid #d8d8d5",
               }}
             >
-              {c.label}{c.count !== null && c.count !== undefined ? ` ${c.count}` : ""}
+              {isMobile ? (
+                <>
+                  <div>{c.label}</div>
+                  {c.count !== null && c.count !== undefined ? <div style={{ fontSize: 10.5, opacity: 0.7, marginTop: 1 }}>{c.count}</div> : null}
+                </>
+              ) : (
+                <>{c.label}{c.count !== null && c.count !== undefined ? ` ${c.count}` : ""}</>
+              )}
             </button>
           );
         })}
@@ -2042,18 +2051,20 @@ export default function SoundboardDemo() {
       setProfile((prev) => ({
         ...prev,
         username: authUser.username || prev.username,
-        displayName: authUser.displayName || prev.displayName,
-        bio: authUser.bio || prev.bio,
+        // No fallback to prev: prev may be the last account on this device (or
+        // the placeholder profile), and a new account must not inherit it.
+        displayName: authUser.displayName || authUser.username || "",
+        bio: authUser.bio || "",
       }));
       setDraftDisplayName(authUser.displayName || "");
       setDraftUsername(authUser.username || "");
       setDraftBio(authUser.bio || "");
-      if (authUser.avatarUrl) {
-        setAvatarUrl(authUser.avatarUrl);
-        setDraftAvatarUrl(authUser.avatarUrl);
-        // Seed own avatar into the cache
-        setUserAvatarCache((prev) => ({ ...prev, [authUser.username]: authUser.avatarUrl }));
-      }
+      // Always set, even to null: an account with no picture must not keep
+      // the previous account's (a new signup showed the last user's avatar).
+      setAvatarUrl(authUser.avatarUrl || null);
+      setDraftAvatarUrl(authUser.avatarUrl || null);
+      // Seed own avatar into the cache
+      setUserAvatarCache((prev) => ({ ...prev, [authUser.username]: authUser.avatarUrl || null }));
     }
   }, [authUser]);
 
@@ -4140,7 +4151,11 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
   const [guestbookDraft, setGuestbookDraft] = useState("");
   const [guestbookLoading, setGuestbookLoading] = useState(false);
   const [guestbookSigning, setGuestbookSigning] = useState(false);
-  const [albumListSort, setAlbumListSort] = useState("date");
+  // Decade chip on the listened / queued pages (null = all). Reset whenever a
+  // different list opens.
+  const [listDecade, setListDecade] = useState(null);
+  const listKey = view.name === "albumList" ? `own:${view.filter}` : view.name === "listenedList" ? `${view.username}:${view.kind || "listened"}` : "";
+  useEffect(() => { setListDecade(null); }, [listKey]);
 
   // Pull the real community average for an album. Cached per id, refetched
   // after you rate so your own review is reflected.
@@ -4932,6 +4947,8 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
     }
     setFollowState({});
     setCustomAccent(null);
+    setAvatarUrl(null);
+    setDraftAvatarUrl(null);
     setAuthUser(null);
     setProfile(PROFILE);
     setView({ name: "home" });
@@ -6496,9 +6513,10 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               <div className="ui-sans" style={{ display: "flex", alignItems: "center", gap: 6, color: MUTE, fontSize: 12.5, marginBottom: 22, cursor: "pointer" }} onClick={() => setView(view.from || { name: "home" })}>
                 <ChevronLeft size={14} /> back
               </div>
-              <div className="ui-sans" style={{ fontSize: 20, fontWeight: 400, marginBottom: 20, textAlign: "left" }}>@{(view.username || "").toLowerCase()} {queuedKind ? "queued" : "listened"}</div>
+              <div className="ui-sans" style={{ fontSize: 20, fontWeight: 400, marginBottom: 14, textAlign: "left" }}>@{(view.username || "").toLowerCase()} {queuedKind ? "queued" : "listened"}</div>
+              <DecadeChips albums={listenedAlbums} value={listDecade} onChange={setListDecade} />
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: "20px 14px" }}>
-                {listenedAlbums.map((album) => (
+                {(listDecade === null ? listenedAlbums : listenedAlbums.filter((a) => albumDecade(a) === listDecade)).map((album) => (
                   <div key={album.id} onClick={() => openAlbum(album.id, album)} className="sb-cover-wrap" style={{ width: "100%" }}>
                     <AlbumCover album={album} fluid listened={listenStatus[album.id] === "listened"} />
                     <div className="ui-sans" style={{ fontSize: 12.5, fontWeight: 400, marginTop: 6, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", minHeight: "2.6em" }}>{album.title}</div>
@@ -8156,32 +8174,19 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
               }
               return album;
             })
-            .filter((a) => a && a.title !== "Unknown Album")
-            .sort((a, b) => (a.year || 0) - (b.year || 0));
-
-          // Group by decade for a nicer chronological layout
-          const byDecade = matchingAlbums.reduce((acc, album) => {
-            const year = album.year || album.releaseYear || 0;
-            const decade = year ? Math.floor(year / 10) * 10 + "s" : "unknown";
-            if (!acc[decade]) acc[decade] = [];
-            acc[decade].push(album);
-            return acc;
-          }, {});
-          const decades = Object.keys(byDecade).sort();
+            // Kept in date-added order (the server sends newest first).
+            .filter((a) => a && a.title !== "Unknown Album");
+          const shownListAlbums = listDecade === null ? matchingAlbums : matchingAlbums.filter((a) => albumDecade(a) === listDecade);
 
           return (
             <div>
               <div className="ui-sans" style={{ display: "flex", alignItems: "center", gap: 6, color: MUTE, fontSize: 12.5, marginBottom: 22, cursor: "pointer" }} onClick={() => setView({ name: "profile" })}>
                 <ChevronLeft size={14} /> back to profile
               </div>
-              <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 24 }}>
+              <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 14 }}>
                 <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
                   <div className="ui-sans" style={{ fontSize: 22, fontWeight: 400 }}>{label}</div>
                   <div className="ui-sans" style={{ fontSize: 13, color: MUTE }}>{matchingAlbums.length} album{matchingAlbums.length !== 1 ? "s" : ""}</div>
-                </div>
-                <div style={{ display: "flex", gap: 0, border: `1px solid ${LINE}`, borderRadius: 0, overflow: "hidden" }}>
-                  <button onClick={() => setAlbumListSort("date")} className="ui-sans" style={{ padding: "5px 12px", fontSize: 11, fontWeight: 500, cursor: "pointer", border: "none", background: albumListSort === "date" ? INK : "transparent", color: albumListSort === "date" ? BG : INK }}>date added</button>
-                  <button onClick={() => setAlbumListSort("year")} className="ui-sans" style={{ padding: "5px 12px", fontSize: 11, fontWeight: 500, cursor: "pointer", border: "none", borderLeft: `1px solid ${LINE}`, background: albumListSort === "year" ? INK : "transparent", color: albumListSort === "year" ? BG : INK }}>year</button>
                 </div>
               </div>
 
@@ -8191,45 +8196,26 @@ apiFetch(`${BACKEND_URL}/api/mixes/saved`)
                 </div>
               )}
 
-              {albumListSort === "date" && matchingAlbums.length > 0 && (
+              <DecadeChips albums={matchingAlbums} value={listDecade} onChange={setListDecade} />
+              {shownListAlbums.length > 0 && (
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: "20px 14px" }}>
-                  {matchingAlbums.map((album) => {
+                  {shownListAlbums.map((album) => {
                     const rev = reviews.find((r) => r.albumId === album.id);
                     return (
                       <div key={album.id} onClick={() => openAlbum(album.id)} className="sb-cover-wrap" style={{ width: "100%" }}>
                         <AlbumCover album={album} fluid listened={listenStatus[album.id] === "listened"} />
                         <div style={{ marginTop: 7 }}>
                           <div className="ui-sans" style={{ fontSize: 12.5, fontWeight: 400, lineHeight: 1.3, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", minHeight: "2.6em" }}>{album.title}</div>
-                          <div className="ui-sans" style={{ fontSize: 11.5, color: MUTE }}>{album.artist} · {album.year}</div>
+                          <div className="ui-sans" style={{ fontSize: 11.5, color: MUTE }}>{album.artist}{album.year ? ` · ${album.year}` : ""}</div>
+                          {rev && (
+                            <div className="ui-sans" style={{ fontSize: 11, fontWeight: 600, color: BLUE, marginTop: 2 }}>{rev.rating}/10</div>
+                          )}
                         </div>
                       </div>
                     );
                   })}
                 </div>
               )}
-
-              {albumListSort === "year" && decades.map((decade) => (
-                <div key={decade} style={{ marginBottom: 32 }}>
-                  <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.05em", color: MUTE, marginBottom: 14 }}><span style={{ textTransform: "none" }}>{decade}</span></div>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: "20px 14px" }}>
-                    {byDecade[decade].map((album) => {
-                      const rev = reviews.find((r) => r.albumId === album.id);
-                      return (
-                        <div key={album.id} onClick={() => openAlbum(album.id)} className="sb-cover-wrap" style={{ width: "100%" }}>
-                          <AlbumCover album={album} fluid />
-                          <div style={{ marginTop: 7 }}>
-                            <div className="ui-sans" style={{ fontSize: 12.5, fontWeight: 400, lineHeight: 1.3, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", minHeight: "2.6em" }}>{album.title}</div>
-                            <div className="ui-sans" style={{ fontSize: 11.5, color: MUTE }}>{album.artist} · {album.year}</div>
-                            {rev && (
-                              <div className="ui-sans" style={{ fontSize: 11, fontWeight: 600, color: BLUE, marginTop: 2 }}>{rev.rating}/10</div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
             </div>
           );
         })()}
@@ -8854,6 +8840,37 @@ function ReportMenu({ onReport, size = 16 }) {
 // average score, recent/highest/lowest sort pills, then a responsive card grid.
 // Used by every "see all reviews" link (stats, own profile, other profiles).
 const REVIEW_SORTS = ["recent", "highest", "lowest"];
+// Decade of an album's release year (1997 -> 1990), or null if unknown.
+function albumDecade(a) {
+  const y = a && (a.year || a.releaseYear);
+  return y ? Math.floor(y / 10) * 10 : null;
+}
+
+// "all · 1970s · 1990s …" chips for the listened / queued pages, styled like
+// the decade chips on tag pages. Hidden when there's only one decade.
+function DecadeChips({ albums, value, onChange }) {
+  const { INK, BG, MUTE, LINE } = useTheme();
+  const decades = [...new Set(albums.map(albumDecade).filter((d) => d !== null))].sort((a, b) => a - b);
+  if (decades.length < 2) return <div style={{ height: 10 }} />;
+  return (
+    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 20 }}>
+      {[null, ...decades].map((d) => {
+        const active = value === d;
+        return (
+          <button
+            key={d === null ? "all" : d}
+            onClick={() => onChange(d)}
+            className="ui-sans"
+            style={{ fontFamily: "inherit", fontSize: 11.5, padding: "3px 9px", borderRadius: 0, cursor: "pointer", background: active ? INK : "transparent", color: active ? BG : MUTE, border: `1px solid ${active ? INK : LINE}` }}
+          >
+            {d === null ? "all" : `${d}s`}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function ReviewsGrid({ username, reviews, getAlbum, sort, onSort, onOpen, onOpenAlbum, onBack, isMobile }) {
   const { BLUE, INK, MUTE, LINE, BG, darkMode } = useTheme();
   const GRAY = darkMode ? MUTE : "#8E8E8E";
